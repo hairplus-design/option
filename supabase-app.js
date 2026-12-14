@@ -1,7 +1,7 @@
 /* Supabase bridge for the original single-file Option Studio. */
 (() => {
-  const SUPABASE_URL = 'https://itwbhmwewmnskmuddwlc.supabase.co';
-  const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_kkhklVb0sO9hC7pAxGc4QA_HkaCFidw';
+  const SUPABASE_URL = 'https://bdaulwudaypnriybxxrl.supabase.co';
+  const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_mCxZ4Jm1AmaAUWixlNC7HQ_mHm1BKOn';
   const BUCKET = 'option-studio-assets';
   const TEMPLATES = 'option_studio_templates';
   const FOLDERS = 'option_studio_folders';
