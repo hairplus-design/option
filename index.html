@@ -161,6 +161,7 @@ dialog.cloud-password-card::backdrop{background:#15223866}
   <div id="smartGiftControls" class="hide" style="border:1px solid #e3e8ef;border-radius:8px;padding:10px;margin:-2px 0 10px">
    <div class="field"><label>증정품 이미지 업로드</label><label class="upload">＋ 증정품 이미지 선택<input id="smartGiftImageFile" type="file" accept="image/*"></label><div id="smartGiftImageName" style="font-size:11px;color:#68758a;margin-top:6px">이미지가 선택되지 않았어요.</div><div id="smartGiftImageList" class="photo-list" style="margin-top:6px"></div></div>
    <div class="price-input-row"><div class="field"><label>이미지 높이 (px)</label><input id="smartGiftImageHeight" type="number" min="1" value="130"></div><div class="field"><label>이미지 하단 위치 조정 (px)</label><input id="smartGiftImageBottom" type="number" value="0"></div></div>
+   <button type="button" id="applySelectedGift">선택 항목에 증정품 적용</button>
   </div>
   </div>
   <div class="field"><label>이미지 업로드</label><div class="align-controls"><button type="button" id="photoCenter" class="active">가운데 정렬</button><button type="button" id="photoLeft">증정품 정렬</button></div>
@@ -215,7 +216,6 @@ dialog.cloud-password-card::backdrop{background:#15223866}
  <div class="saved-toolbar"><button type="button" id="createOptionFolder">＋ 폴더 생성</button><button type="button" id="deleteOptionFolder">폴더 삭제</button></div>
  <div class="folder-list" id="optionFolderList"></div>
  <div class="saved-toolbar"><button type="button" id="selectAllOptions">전체 선택</button><button type="button" class="primary" id="downloadSelectedOptions">선택 항목 저장</button></div>
- <button type="button" id="applySelectedGift">선택 항목에 증정품 적용</button>
  <div id="savedOptionList"></div></aside>
 </main>
 <script>
