@@ -534,7 +534,11 @@ function renderSavedOptions(){
   const label=document.createElement('span');label.textContent=item.name;
   const del=document.createElement('button');del.textContent='삭제';del.onclick=e=>{e.stopPropagation();openSavedOptionDialog('delete',item)};
   const rename=document.createElement('button');rename.type='button';rename.className='rename';rename.textContent='수정';rename.title='저장된 옵션 이름 수정';rename.onclick=e=>{e.stopPropagation();openSavedOptionDialog('rename',item)};
-  row.append(check,img,label,rename,del);row.onclick=()=>loadSavedOption(item);box.append(row);
+  const openOption=()=>loadSavedOption(item);
+  img.onclick=openOption;
+  label.onclick=openOption;
+  row.append(check,img,label,rename,del);
+  box.append(row);
  });
  if(!box.children.length){const empty=document.createElement('div');empty.className='hint';empty.textContent='이 폴더에 저장된 옵션 이미지가 없습니다.';box.append(empty)}
  updateSelectAllLabel();
