@@ -42,7 +42,7 @@ dialog.cloud-password-card::backdrop{background:#15223866}
 #confirmOverwrite.danger{background:#b42318}
 #optionSaveError:not(:empty){margin-top:12px;font-size:12px;color:#b42318}
 #cloudPasswordModal[hidden]{display:none!important}#cloudPasswordModal{position:fixed;inset:0;z-index:10020;display:grid;place-items:center;background:#15223866;padding:20px}.cloud-password-card{width:min(100%,420px);background:#fff;border-radius:15px;padding:24px;box-shadow:0 12px 40px #24324a30}.cloud-password-card h2{font-size:18px;margin:0 0 8px}.cloud-password-card p{font-size:12px;line-height:1.6;color:#68758a;margin:0 0 16px}.cloud-password-card label{display:block;font-size:12px;font-weight:700;margin:12px 0 6px}.cloud-password-card input{width:100%;padding:11px;border:1px solid #dfe4ec;border-radius:8px;font:inherit}.cloud-password-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}.cloud-password-actions button{border:0;border-radius:8px;background:#263449;color:white;padding:10px 13px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}.cloud-password-actions button.secondary{background:#eef1f5;color:#263449}#cloudPasswordStatus{min-height:18px;font-size:11px;color:#b42318;margin-top:8px}#cloudLogin[hidden],#cloudTopbar[hidden]{display:none!important}#cloudLogin{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;background:#f4f6fa;padding:20px}#cloudLogin .cloud-card{width:min(100%,390px);background:#fff;border:1px solid #e6eaf0;border-radius:15px;padding:24px;box-shadow:0 12px 40px #24324a18}#cloudLogin h1{font-size:19px;margin:0 0 8px}#cloudLogin p{font-size:12px;line-height:1.6;color:#68758a;margin:0 0 18px}#cloudLogin label{display:block;font-size:12px;font-weight:700;margin:12px 0 6px}#cloudLogin input{width:100%;padding:11px;border:1px solid #dfe4ec;border-radius:8px;font:inherit}#cloudLogin button,#cloudTopbar button{border:0;border-radius:8px;background:#263449;color:#fff;padding:10px 13px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}#cloudLogin button{width:100%;margin-top:15px}#cloudLogin button:disabled{opacity:.6;cursor:wait}#cloudLoginStatus{min-height:18px;font-size:11px;margin-top:10px}#cloudTopbar{min-height:42px;display:flex;align-items:center;justify-content:flex-end;gap:10px;padding:6px 18px;background:#263449;color:white;font-size:11px}#cloudSyncStatus{margin-right:auto;color:#d5deeb}#cloudUser{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#cloudTopbar button{background:#fff;color:#263449;padding:7px 10px}body:not(.cloud-ready) main{display:none!important}body.cloud-ready main{display:grid!important}</style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script></head>
-<body><div id="cloudLogin"><form id="cloudLoginForm" class="cloud-card"><h1>옵션 이미지 생성기</h1><label for="cloudEmail">이메일</label><input id="cloudEmail" type="email" autocomplete="username" required><label for="cloudPassword">비밀번호</label><input id="cloudPassword" type="password" autocomplete="current-password" required><button id="cloudLoginButton" type="submit">로그인</button><div id="cloudLoginStatus" role="status"></div></form></div><div id="cloudTopbar" hidden><span id="cloudSyncStatus"></span><span id="cloudUser"></span><button id="cloudSetPassword" type="button">비밀번호 설정</button><button id="cloudLogout" type="button">로그아웃</button></div>
+<body><div id="cloudLogin"><form id="cloudLoginForm" class="cloud-card"><h1>옵션 이미지 생성기</h1><label for="cloudEmail">이메일</label><input id="cloudEmail" type="email" autocomplete="username" required><label for="cloudPassword">비밀번호</label><input id="cloudPassword" type="password" autocomplete="current-password" required><button id="cloudLoginButton" type="submit">로그인</button><div id="cloudLoginStatus" role="status"></div></form></div><div id="cloudTopbar" hidden><span id="cloudSyncStatus" role="status"></span><button type="button" id="retryCloudSave" hidden>다시 저장</button><span id="cloudUser"></span><button id="cloudSetPassword" type="button">비밀번호 설정</button><button id="cloudLogout" type="button">로그아웃</button></div>
 <dialog id="optionNameDialog" class="cloud-password-card" aria-labelledby="optionNameHeading">
  <h2 id="optionNameHeading">옵션 저장</h2>
  <form id="optionNameForm">
@@ -475,6 +475,7 @@ function showNotice(title,message,subject=''){
 }
 $('saveTemplate').onclick=()=>{
  const name=$('templateName').value||'기본 고정 템플릿';
+ if(name.startsWith('__optionStudioOrder_v1__'))return showNotice('템플릿 저장','다른 템플릿 이름을 입력해 주세요.');
  try{
   const templates=JSON.parse(localStorage.getItem('optionStudioFixedTemplates')||'{}');
   templates[name]=snapshot();
@@ -509,7 +510,8 @@ function reorderSavedOptions(draggedIds,targetId,insertAfter){
  reordered.splice(insertAt,0,...moving);
  let position=0;const visibleIds=new Set(visible.map(optionId));
  const next=arr.map(item=>visibleIds.has(optionId(item))?reordered[position++]:item);
- localStorage.setItem(savedOptionsKey,JSON.stringify(next));renderSavedOptions();
+ window.optionStudioSaveOrder(activeTemplate,next);
+ renderSavedOptions();
 }
 
 function renderOptionFolders(){
@@ -658,9 +660,7 @@ function updateSavedOption(){
    optionNameInput.select();
    return;
   }
-  // Cloud sync inserts the new name before deleting the previous one.
-  const id=window.crypto?.randomUUID?.()||String(Date.now())+'_'+Math.random().toString(36).slice(2);
-  arr[idx]={...arr[idx],id,name};
+  arr[idx]={...arr[idx],name};
  }else if(optionStep==='delete'){
   arr.splice(idx,1);
  }else return;
@@ -701,9 +701,12 @@ function saveNamedOption(confirmed){
   item.folder=activeOptionFolder==='__all__'||activeOptionFolder==='__none__'?'':activeOptionFolder;
   item.id=arr[existing]?.id||((window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now())+'_'+Math.random().toString(36).slice(2));
   if(existing>=0){
+   item.addedAt=arr[existing].addedAt;
+   item.sortOrder=arr[existing].sortOrder;
    item.folder=arr[existing].folder||'';
    arr[existing]=item;
   }else{
+   item.addedAt=Math.max(Date.now(),(arr.find(x=>x.template===activeTemplate)?.addedAt||0)+1);
    arr.unshift(item);
   }
   localStorage.setItem(savedOptionsKey,JSON.stringify(arr));
@@ -721,4 +724,4 @@ canvas.addEventListener('pointermove',e=>{if(!drag)return;const q=point(e),pos=d
 canvas.addEventListener('pointerup',()=>drag=null);canvas.addEventListener('pointercancel',()=>drag=null);
 $('download').onclick=()=>{selected=null;draw();const a=document.createElement('a');a.download='option-image.png';a.href=canvas.toDataURL('image/png');a.click()};
 // Cloud bootstrap initializes the UI after authentication and shared data load.
-</script><script src="./supabase-app.js?v=24"></script></body></html>
+</script><script src="./supabase-app.js?v=25"></script></body></html>

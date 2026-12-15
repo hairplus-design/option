@@ -14,11 +14,14 @@
 
   const originalSetItem = Storage.prototype.setItem;
   const originalGetItem = Storage.prototype.getItem;
-  const timers = new Map();
+  const pending = new Map();
+  let writing = false;
+  const orderPrefix = '__optionStudioOrder_v1__';
+  const orderRecords = new Map();
+  const syncedOptions = new Map();
   const signedAssetCache = new Map();
   let ready = false;
   let syncing = false;
-  let lastOptionKeys = new Set();
   let memoryOptionsValue = null;
 
   const $ = (id) => document.getElementById(id);
@@ -118,10 +121,11 @@
       template_key: item.template || '스마트스토어',
       name: item.name || '옵션',
       folder_name: item.folder || '',
-      // Store the shared saved-option order in the existing JSON column; no schema change is needed.
-      fields: Number.isFinite(item.sortOrder)
-        ? { ...(item.fields || {}), __optionStudioOrder: item.sortOrder }
-        : (item.fields || {}),
+      fields: {
+        ...item.fields,
+        ...(Number.isFinite(item.sortOrder) ? { __optionStudioOrder: item.sortOrder } : {}),
+        ...(item.addedAt ? { __optionStudioAddedAt: item.addedAt } : {})
+      },
       config: item.cfg || {},
       photos,
       gift_image_path: giftPath || null,
@@ -138,10 +142,12 @@
     });
     const fields = { ...(row.fields || {}) };
     const sortOrder = Number(fields.__optionStudioOrder);
+    const addedAt = Number(fields.__optionStudioAddedAt) || 0;
+    delete fields.__optionStudioAddedAt;
     delete fields.__optionStudioOrder;
     return {
       id: row.id, template: row.template_key, name: row.name, folder: row.folder_name,
-      fields, sortOrder: Number.isFinite(sortOrder) ? sortOrder : null, cfg: row.config || {}, photos,
+      fields, addedAt, sortOrder: Number.isFinite(sortOrder) ? sortOrder : null, cfg: row.config || {}, photos,
       smartGiftImagePath: row.gift_image_path || '',
       smartGiftImage: '',
       smartGiftImageName: row.gift_image_name || '',
@@ -153,6 +159,7 @@
   async function writeTemplatesCache(raw) {
     const obj = json(raw, {});
     for (const [name, config] of Object.entries(obj)) {
+      if (name.startsWith(orderPrefix)) continue;
       // The original site keeps saved color/layout presets in one shared list.
       const { error } = await sb.from(TEMPLATES).upsert({
         template_key: '스마트스토어', name, config,
@@ -181,21 +188,92 @@
     }
   }
 
+  // One shared config entry per template. A drag replaces a single ID list,
+  // never the photos, fields or timestamps of other people's options.
+  async function saveOrder(template, ids, initialize = false) {
+    const { error } = await sb.from(TEMPLATES).upsert({
+      template_key: '스마트스토어',
+      name: orderPrefix + template,
+      config: { ids },
+      updated_by: (await sb.auth.getUser()).data.user?.id
+    }, { onConflict: 'template_key,name', ignoreDuplicates: initialize });
+    if (error) throw error;
+    orderRecords.set(template, ids);
+  }
+
+  function orderedOptions(rows) {
+    const groups = new Map();
+    for (const row of rows) {
+      if (!groups.has(row.template_key)) groups.set(row.template_key, []);
+      groups.get(row.template_key).push(row);
+    }
+    const result = [];
+    for (const [template, group] of groups) {
+      const ids = orderRecords.get(template);
+      const rank = new Map((ids || []).map((id, i) => [id, i]));
+      group.sort((a, b) => {
+        // New entries stay ahead of the last explicit drag, newest first.
+        if (rank.has(a.id) && rank.has(b.id)) return rank.get(a.id) - rank.get(b.id);
+        if (rank.has(a.id)) return 1;
+        if (rank.has(b.id)) return -1;
+        const added = (Number(b.fields?.__optionStudioAddedAt) || 0) -
+                      (Number(a.fields?.__optionStudioAddedAt) || 0);
+        if (added) return added;
+        if (ids) return a.id.localeCompare(b.id);
+        // Before the first edit, exactly match the previous site's ordering.
+        const x = Number(a.fields?.__optionStudioOrder);
+        const y = Number(b.fields?.__optionStudioOrder);
+        if (Number.isFinite(x) && Number.isFinite(y)) return x - y;
+        return Number(Number.isFinite(y)) - Number(Number.isFinite(x));
+      });
+      result.push(...group);
+    }
+    return result;
+  }
+
+  async function ensureOrder(template) {
+    if (orderRecords.has(template)) return;
+    const ids = [...syncedOptions.values()].filter(x => x.template === template).map(x => x.id);
+    // Capture even tied legacy ranks before an edit changes updated_at.
+    // ON CONFLICT DO NOTHING protects a drag already saved by another tab.
+    await saveOrder(template, ids, true);
+  }
+
   async function writeOptionsCache(raw) {
-    const items = json(raw, []);
-    const nextKeys = new Set(items.map((item) => `${item.template || '스마트스토어'}\u0000${item.name}`));
-    for (const [sortOrder, item] of items.entries()) {
-      const row = await remoteOption({ ...item, sortOrder });
-      const { error } = await sb.from(OPTIONS).upsert(row, { onConflict: 'template_key,name' });
+    const items = JSON.parse(raw);
+    const nextIds = new Set(items.map(item => item.id));
+    const removed = [...syncedOptions.values()].filter(item => !nextIds.has(item.id));
+    for (const item of removed) {
+      const { error } = await sb.from(OPTIONS).delete().eq('id', item.id);
       if (error) throw error;
+      syncedOptions.delete(item.id);
     }
-    for (const oldKey of lastOptionKeys) {
-      if (nextKeys.has(oldKey)) continue;
-      const [template, name] = oldKey.split('\u0000');
-      const { error } = await sb.from(OPTIONS).delete().eq('template_key', template).eq('name', name);
-      if (error) throw error;
+    for (const item of items) {
+      const prev = syncedOptions.get(item.id);
+      if (prev && JSON.stringify(prev) === JSON.stringify(item)) continue;
+      await ensureOrder(item.template);
+      let query;
+      if (prev) {
+        const patch = {};
+        if (prev.name !== item.name) patch.name = item.name;
+        if (prev.folder !== item.folder) patch.folder_name = item.folder;
+        const edited = [...new Set([...Object.keys(prev), ...Object.keys(item)])].some(key =>
+          key !== 'name' && key !== 'folder' && JSON.stringify(item[key]) !== JSON.stringify(prev[key]));
+        if (edited) {
+          const { id, name, template_key, folder_name, ...content } = await remoteOption(item);
+          Object.assign(patch, content);
+        }
+        if (Object.keys(patch).length) query = sb.from(OPTIONS).update(patch).eq('id', item.id);
+      } else {
+        // Retry by ID only. A conflicting name in a different tab must not be overwritten.
+        query = sb.from(OPTIONS).upsert(await remoteOption(item), { onConflict: 'id' });
+      }
+      if (query) {
+        const { error } = await query.select('id').single();
+        if (error) throw error;
+      }
+      syncedOptions.set(item.id, item);
     }
-    lastOptionKeys = nextKeys;
   }
 
   async function mergeLegacyLocalOnce() {
@@ -240,25 +318,54 @@
     originalSetItem.call(localStorage, migrationKey, '1');
   }
 
+  // Run one request group at a time. If another edit arrives while saving,
+  // keep its latest snapshot queued, without letting a slower save finish last.
+  async function flushPending() {
+    if (writing || !pending.size) return;
+    writing = true;
+    $('retryCloudSave').hidden = true;
+    cloudMessage('클라우드에 저장 중…');
+    try {
+      while (pending.size) {
+        const [key, write] = pending.entries().next().value;
+        await write();
+        if (pending.get(key) === write) pending.delete(key);
+      }
+      cloudMessage('저장 완료');
+    } catch (error) {
+      console.error('Supabase sync failed', error);
+      $('retryCloudSave').hidden = false;
+      cloudMessage('클라우드 저장 실패: ' + (error.message || error), true);
+    } finally {
+      writing = false;
+    }
+  }
+
   function scheduleWrite(key, raw) {
     const writers = {
       [keys.templates]: writeTemplatesCache,
       [keys.options]: writeOptionsCache,
       [keys.folders]: writeFoldersCache
     };
-    if (!writers[key] || !ready || syncing) return;
-    clearTimeout(timers.get(key));
-    cloudMessage('클라우드에 저장 중…');
-    timers.set(key, setTimeout(async () => {
-      try {
-        await writers[key](raw);
-        cloudMessage('저장 완료');
-      } catch (error) {
-        console.error('Supabase sync failed', error);
-        cloudMessage(`클라우드 저장 실패: ${error.message || error}`, true);
-      }
-    }, 700));
+    if (!Object.hasOwn(writers, key) || !ready || syncing) return;
+    pending.set(key, () => writers[key](raw));
+    flushPending();
   }
+
+  window.optionStudioSaveOrder = (template, items) => {
+    if (!ready || syncing) return;
+    const ids = items.filter(item => item.template === template).map(item => item.id);
+    memoryOptionsValue = JSON.stringify(items);
+    pending.set(orderPrefix + template, () => saveOrder(template, ids));
+    flushPending();
+  };
+
+  $('retryCloudSave').onclick = flushPending;
+  window.addEventListener('beforeunload', event => {
+    if (!pending.size) return;
+    event.preventDefault();
+    event.returnValue = true;
+  });
 
   function patchStorage() {
     Storage.prototype.getItem = function (key) {
@@ -285,23 +392,23 @@
     syncing = true;
     try {
       const templates = {};
-      for (const row of t.data) templates[row.name] = row.config;
+      orderRecords.clear();
+      for (const row of t.data) {
+        if (row.name.startsWith(orderPrefix) && Array.isArray(row.config?.ids)) {
+          orderRecords.set(row.name.slice(orderPrefix.length), row.config.ids);
+        } else {
+          templates[row.name] = row.config;
+        }
+      }
       const folders = {};
       for (const row of f.data) (folders[row.template_key] ||= []).push(row.name);
-      const orderedRows = [...o.data].sort((a, b) => {
-        const aOrder = Number(a.fields?.__optionStudioOrder), bOrder = Number(b.fields?.__optionStudioOrder);
-        const aHasOrder = Number.isFinite(aOrder), bHasOrder = Number.isFinite(bOrder);
-        if (aHasOrder && bHasOrder) return aOrder - bOrder;
-        if (aHasOrder) return -1;
-        if (bHasOrder) return 1;
-        return 0;
-      });
-      const options = await Promise.all(orderedRows.map(localOption));
+      const options = await Promise.all(orderedOptions(o.data).map(localOption));
       originalSetItem.call(localStorage, keys.templates, JSON.stringify(templates));
       originalSetItem.call(localStorage, keys.folders, JSON.stringify(folders));
       memoryOptionsValue = JSON.stringify(options);
       try { originalSetItem.call(localStorage, keys.options, memoryOptionsValue); } catch (_) { /* Cloud-backed option cache stays in memory when browser storage is full. */ }
-      lastOptionKeys = new Set(options.map((item) => `${item.template}\u0000${item.name}`));
+      syncedOptions.clear();
+      for (const item of options) syncedOptions.set(item.id, item);
     } finally {
       syncing = false;
     }
@@ -356,6 +463,21 @@
   });
 
   $('cloudLogout').addEventListener('click', async () => {
+    if (writing) {
+      showNotice('저장 확인', '저장이 완료된 후 로그아웃해 주세요.');
+      return;
+    }
+    if (pending.size) {
+      showAppDialog({
+        title: '저장하지 않고 로그아웃', danger: true, action: '로그아웃',
+        message: '저장에 실패한 변경사항이 사라집니다. 저장하려면 취소 후 다시 저장을 눌러 주세요.',
+        onAccept() {
+          pending.clear();
+          $('cloudLogout').click();
+        }
+      });
+      return;
+    }
     await sb.auth.signOut();
     location.reload();
   });
