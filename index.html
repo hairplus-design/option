@@ -35,6 +35,7 @@ textarea{resize:none}input[type=color]{height:38px;padding:3px}.upload{display:b
 #optionNameMode{margin-right:auto}
 #overwriteName{display:block;margin:14px 0 8px;padding:12px;border-radius:8px;background:#f2f5f9;font-size:14px;overflow-wrap:anywhere;max-height:25vh;overflow:auto}
 #overwriteStep p{margin:0}
+#confirmOverwrite.danger{background:#b42318}
 #optionSaveError:not(:empty){margin-top:12px;font-size:12px;color:#b42318}
 #cloudPasswordModal[hidden]{display:none!important}#cloudPasswordModal{position:fixed;inset:0;z-index:10020;display:grid;place-items:center;background:#15223866;padding:20px}.cloud-password-card{width:min(100%,420px);background:#fff;border-radius:15px;padding:24px;box-shadow:0 12px 40px #24324a30}.cloud-password-card h2{font-size:18px;margin:0 0 8px}.cloud-password-card p{font-size:12px;line-height:1.6;color:#68758a;margin:0 0 16px}.cloud-password-card label{display:block;font-size:12px;font-weight:700;margin:12px 0 6px}.cloud-password-card input{width:100%;padding:11px;border:1px solid #dfe4ec;border-radius:8px;font:inherit}.cloud-password-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}.cloud-password-actions button{border:0;border-radius:8px;background:#263449;color:white;padding:10px 13px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}.cloud-password-actions button.secondary{background:#eef1f5;color:#263449}#cloudPasswordStatus{min-height:18px;font-size:11px;color:#b42318;margin-top:8px}#cloudLogin[hidden],#cloudTopbar[hidden]{display:none!important}#cloudLogin{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;background:#f4f6fa;padding:20px}#cloudLogin .cloud-card{width:min(100%,390px);background:#fff;border:1px solid #e6eaf0;border-radius:15px;padding:24px;box-shadow:0 12px 40px #24324a18}#cloudLogin h1{font-size:19px;margin:0 0 8px}#cloudLogin p{font-size:12px;line-height:1.6;color:#68758a;margin:0 0 18px}#cloudLogin label{display:block;font-size:12px;font-weight:700;margin:12px 0 6px}#cloudLogin input{width:100%;padding:11px;border:1px solid #dfe4ec;border-radius:8px;font:inherit}#cloudLogin button,#cloudTopbar button{border:0;border-radius:8px;background:#263449;color:#fff;padding:10px 13px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}#cloudLogin button{width:100%;margin-top:15px}#cloudLogin button:disabled{opacity:.6;cursor:wait}#cloudLoginStatus{min-height:18px;font-size:11px;margin-top:10px}#cloudTopbar{min-height:42px;display:flex;align-items:center;justify-content:flex-end;gap:10px;padding:6px 18px;background:#263449;color:white;font-size:11px}#cloudSyncStatus{margin-right:auto;color:#d5deeb}#cloudUser{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#cloudTopbar button{background:#fff;color:#263449;padding:7px 10px}body:not(.cloud-ready) main{display:none!important}body.cloud-ready main{display:grid!important}</style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script></head>
 <body><div id="cloudLogin"><form id="cloudLoginForm" class="cloud-card"><h1>옵션 이미지 생성기</h1><label for="cloudEmail">이메일</label><input id="cloudEmail" type="email" autocomplete="username" required><label for="cloudPassword">비밀번호</label><input id="cloudPassword" type="password" autocomplete="current-password" required><button id="cloudLoginButton" type="submit">로그인</button><div id="cloudLoginStatus" role="status"></div></form></div><div id="cloudTopbar" hidden><span id="cloudSyncStatus"></span><span id="cloudUser"></span><button id="cloudSetPassword" type="button">비밀번호 설정</button><button id="cloudLogout" type="button">로그아웃</button></div>
@@ -46,12 +47,12 @@ textarea{resize:none}input[type=color]{height:38px;padding:3px}.upload{display:b
   <div class="cloud-password-actions">
    <button type="button" class="secondary" id="optionNameMode">영문 입력으로 전환</button>
    <button type="button" class="secondary" id="cancelOptionName">취소</button>
-   <button type="submit">저장</button>
+   <button type="submit" id="submitOptionName">저장</button>
   </div>
  </form>
  <div id="overwriteStep" hidden>
   <strong id="overwriteName"></strong>
-  <p>같은 이름의 옵션이 있습니다. 기존 이미지와 설정을 현재 작업 내용으로 바꿀까요?</p>
+  <p id="optionConfirmMessage"></p>
   <div class="cloud-password-actions">
    <button type="button" class="secondary" id="editOptionName">이름 수정</button>
    <button type="button" id="confirmOverwrite">덮어쓰기</button>
@@ -464,8 +465,8 @@ function renderSavedOptions(){
   const check=document.createElement('input');check.type='checkbox';check.checked=selectedOptionIds.has(optionId(item));check.setAttribute('aria-label',`${item.name} 선택`);check.onclick=e=>e.stopPropagation();check.onchange=()=>{if(check.checked)selectedOptionIds.add(optionId(item));else selectedOptionIds.delete(optionId(item));updateSelectAllLabel()};
   const img=document.createElement('img');img.src=item.preview;img.alt=item.name;
   const label=document.createElement('span');label.textContent=item.name;
-  const del=document.createElement('button');del.textContent='삭제';del.onclick=e=>{e.stopPropagation();if(!confirm(`'${item.name}' 옵션 이미지를 삭제할까요?`))return;const arr=getSavedOptions();const idx=arr.findIndex(x=>optionId(x)===optionId(item));if(idx>=0)arr.splice(idx,1);selectedOptionIds.delete(optionId(item));localStorage.setItem(savedOptionsKey,JSON.stringify(arr));renderSavedOptions()};
-  const rename=document.createElement('button');rename.type='button';rename.className='rename';rename.textContent='수정';rename.title='저장된 옵션 이름 수정';rename.onclick=e=>{e.stopPropagation();const input=prompt('새 옵션 이름을 입력하세요.',item.name);if(input===null)return;const name=input.trim();if(!name){alert('옵션 이름을 입력해 주세요.');return}if(name===item.name)return;const arr=getSavedOptions();if(arr.some(x=>optionId(x)!==optionId(item)&&(x.template||'스마트스토어')===activeTemplate&&x.name===name)){alert('같은 이름의 옵션이 이미 있습니다.');return}const idx=arr.findIndex(x=>optionId(x)===optionId(item));if(idx<0)return;selectedOptionIds.delete(optionId(item));arr[idx]={...arr[idx],id:(window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now())+'_'+Math.random().toString(36).slice(2),name};localStorage.setItem(savedOptionsKey,JSON.stringify(arr));renderSavedOptions()};
+  const del=document.createElement('button');del.textContent='삭제';del.onclick=e=>{e.stopPropagation();openSavedOptionDialog('delete',item)};
+  const rename=document.createElement('button');rename.type='button';rename.className='rename';rename.textContent='수정';rename.title='저장된 옵션 이름 수정';rename.onclick=e=>{e.stopPropagation();openSavedOptionDialog('rename',item)};
   row.append(check,img,label,rename,del);row.onclick=()=>loadSavedOption(item);box.append(row);
  });
  if(!box.children.length){const empty=document.createElement('div');empty.className='hint';empty.textContent='이 폴더에 저장된 옵션 이미지가 없습니다.';box.append(empty)}
@@ -484,47 +485,104 @@ function captureOption(){const fields={};['name','normalLabel','normal','eventLa
 async function loadSavedOption(item){if((item.template||'스마트스토어')!==activeTemplate)return;const loadToken=++photoLoadToken;try{const sourcePhotos=item.photos||[],paths=sourcePhotos.map(data=>data.storagePath||data.src),giftPath=item.smartGiftImagePath||item.smartGiftImage||'',signed=await window.optionStudioSignAssets([...paths,giftPath]);if(loadToken!==photoLoadToken)return;item={...item,photos:sourcePhotos.map((data,index)=>({...data,src:signed.get(paths[index])||paths[index]})),smartGiftImage:signed.get(giftPath)||giftPath};}catch(error){alert('저장된 사진을 불러오지 못했습니다: '+(error.message||error));return;}$('naverExclusiveToggle').checked=!!(item.fields||{}).naverExclusiveToggle;Object.entries(item.fields||{}).forEach(([id,v])=>{if($(id)){if($(id).type==='checkbox')$(id).checked=!!v;else $(id).value=id==='giftOptionNo'?((String(v).match(/\d+/)||['1'])[0]):v}});cfg={...cfg,photoOffset:0,...(item.cfg||{})};smartGiftImage=null;window.optionStudioGiftPath=item.smartGiftImagePath||'';smartGiftImageData=item.smartGiftImage||'';$('smartGiftImageName').textContent=item.smartGiftImageName||'이미지가 선택되지 않았어요.';refreshSmartGiftImageList();if(item.smartGiftImage){const gim=new Image();gim.crossOrigin='anonymous';gim.onload=()=>{smartGiftImage=gim;draw()};gim.src=item.smartGiftImage}photos=[];refreshPhotos();(item.photos||[]).forEach((data,index)=>{const im=new Image();im.crossOrigin='anonymous';im._name=data.name;im.name=data.name;im._storagePath=data.storagePath||'';im.targetHeight=data.targetHeight||400;im.gapAfter=data.gapAfter??DEFAULT_PHOTO_GAP;im.bottomMargin=data.bottomMargin??0;photos[index]=im;im.onload=()=>{if(loadToken!==photoLoadToken)return;refreshPhotos();draw()};im.src=data.src});$('extraRowToggleWrap').classList.toggle('hide',activeTemplate!=='스마트스토어');$('extraRowInputs').classList.toggle('hide',activeTemplate!=='스마트스토어'||!$('extraRowToggle').checked);$('themeColor').value=cfg.theme;$('highlightColor').value=cfg.highlight;$('kashoraThemeColor').value=cfg.kashoraTheme||'#7eaff1';$('giftGradientColor').value=cfg.giftGradient||'#ececf8';$('giftMainColor').value=cfg.giftTheme||'#4e76cd';$('giftIcon').value=cfg.giftIcon||'box';setPhotoAlign(cfg.photoAlign||'center');if(!(item.photos||[]).length){refreshPhotos();draw()}persistWorkspace();$('productPane').classList.toggle('hide',activeTemplate==='선물세트');$('giftPane').classList.toggle('hide',activeTemplate!=='선물세트');$('giftExtraFields').classList.toggle('hide',!$('giftExtraToggle').checked);$('smartGiftControls').classList.toggle('hide',!$('smartGiftToggle').checked);refreshSmartGiftImageList()}
 const optionNameDialog=$('optionNameDialog'),optionNameInput=$('optionNameInput');
 const resetNameMode=setupOptionNameInput(optionNameInput,$('optionNameMode'));
-$('saveOption').onclick=()=>{
- const productName=(activeTemplate==='선물세트'?$('giftTitle').value:$('name').value)||'옵션';
- showOptionStep(false);
- resetNameMode();
- optionNameInput.value=productName.split('\n')[0];
- optionNameDialog.showModal();
- optionNameInput.select();
-};
-$('cancelOptionName').onclick=()=>optionNameDialog.close();
-function showOptionStep(overwrite){
- $('optionNameForm').hidden=overwrite;
- $('overwriteStep').hidden=!overwrite;
- $('optionNameHeading').textContent=overwrite?'옵션 덮어쓰기':'옵션 저장';
+let selectedSavedId=null;
+let optionStep='save';
+const optionHeadings={save:'옵션 저장',rename:'옵션 이름 수정',delete:'옵션 삭제',overwrite:'옵션 덮어쓰기'};
+function showOptionStep(step){
+ optionStep=step;
+ const deleting=step==='delete',confirming=deleting||step==='overwrite';
+ $('optionNameForm').hidden=confirming;
+ $('overwriteStep').hidden=!confirming;
+ $('optionNameHeading').textContent=optionHeadings[step];
  $('optionSaveError').textContent='';
- if(overwrite){
+ if(confirming){
   $('overwriteName').textContent=optionNameInput.value.trim();
-  $('editOptionName').focus();
- }else if(optionNameDialog.open){
+  $('optionConfirmMessage').textContent=deleting
+   ?'저장된 옵션 이미지를 삭제할까요? 삭제한 옵션은 복구할 수 없습니다.'
+   :'같은 이름의 옵션이 있습니다. 기존 이미지와 설정을 현재 작업 내용으로 바꿀까요?';
+  $('editOptionName').textContent=deleting?'취소':'이름 수정';
+  $('confirmOverwrite').textContent=deleting?'삭제':'덮어쓰기';
+  $('confirmOverwrite').classList.toggle('danger',deleting);
+ }else{
+  $('submitOptionName').textContent=step==='rename'?'수정':'저장';
+ }
+ if(!optionNameDialog.open)optionNameDialog.showModal();
+ if(confirming)$('editOptionName').focus();
+ else{
   optionNameInput.focus();
   optionNameInput.select();
  }
 }
-$('editOptionName').onclick=()=>showOptionStep(false);
+function openSavedOptionDialog(step,item){
+ selectedSavedId=optionId(item);
+ resetNameMode();
+ optionNameInput.value=item.name;
+ showOptionStep(step);
+}
+$('saveOption').onclick=()=>{
+ selectedSavedId=null;
+ const productName=(activeTemplate==='선물세트'?$('giftTitle').value:$('name').value)||'옵션';
+ resetNameMode();
+ optionNameInput.value=productName.split('\n')[0];
+ showOptionStep('save');
+};
+$('cancelOptionName').onclick=()=>optionNameDialog.close();
+$('editOptionName').onclick=()=>optionStep==='delete'?optionNameDialog.close():showOptionStep('save');
 optionNameDialog.addEventListener('cancel',event=>{
- if(!$('overwriteStep').hidden){
+ if(optionStep==='overwrite'){
   event.preventDefault();
-  showOptionStep(false);
+  showOptionStep('save');
  }
 });
+optionNameInput.addEventListener('beforeinput',()=>{$('optionSaveError').textContent=''});
+function updateSavedOption(){
+ const arr=getSavedOptions();
+ const idx=arr.findIndex(x=>optionId(x)===selectedSavedId);
+ if(idx<0){
+  $('optionSaveError').textContent='저장된 옵션을 찾을 수 없습니다.';
+  return;
+ }
+ if(optionStep==='rename'){
+  const name=optionNameInput.value.trim();
+  if(!name)return;
+  if(name===arr[idx].name)return optionNameDialog.close();
+  if(arr.some((x,i)=>i!==idx&&(x.template||'스마트스토어')===activeTemplate&&x.name===name)){
+   $('optionSaveError').textContent='같은 이름의 옵션이 있습니다. 다른 이름을 입력해 주세요.';
+   optionNameInput.focus();
+   optionNameInput.select();
+   return;
+  }
+  // Cloud sync inserts the new name before deleting the previous one.
+  const id=window.crypto?.randomUUID?.()||String(Date.now())+'_'+Math.random().toString(36).slice(2);
+  arr[idx]={...arr[idx],id,name};
+ }else if(optionStep==='delete'){
+  arr.splice(idx,1);
+ }else return;
+ try{
+  localStorage.setItem(savedOptionsKey,JSON.stringify(arr));
+  selectedOptionIds.delete(selectedSavedId);
+  renderSavedOptions();
+  optionNameDialog.close();
+ }catch(e){
+  $('optionSaveError').textContent='변경사항을 저장하지 못했습니다. 다시 시도해 주세요.';
+ }
+}
 $('optionNameForm').onsubmit=event=>{
  event.preventDefault();
- saveNamedOption(false);
+ if(optionStep==='rename')updateSavedOption();
+ else if(optionStep==='save')saveNamedOption(false);
 };
-$('confirmOverwrite').onclick=()=>saveNamedOption(true);
+$('confirmOverwrite').onclick=()=>{
+ if(optionStep==='delete')updateSavedOption();
+ else if(optionStep==='overwrite')saveNamedOption(true);
+};
 function saveNamedOption(confirmed){
  const name=optionNameInput.value.trim();
  if(!name)return;
  const arr=getSavedOptions();
  const existing=arr.findIndex(x=>x.name===name&&(x.template||'스마트스토어')===activeTemplate);
  if(existing>=0&&!confirmed){
-  showOptionStep(true);
+  showOptionStep('overwrite');
   return;
  }
  try{
