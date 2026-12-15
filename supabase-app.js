@@ -391,7 +391,7 @@
   });
   $('downloadSelectedOptions').onclick = async () => {
     const items = getSavedOptions().filter((item) => selectedOptionIds.has(optionId(item)) && (item.template || '스마트스토어') === activeTemplate);
-    if (!items.length) return alert('저장할 옵션 이미지를 선택하세요.');
+    if (!items.length) return showNotice('선택 항목 저장','저장할 옵션 이미지를 선택하세요.');
     for (let i = 0; i < items.length; i++) {
       try {
         const response = await fetch(items[i].preview);
