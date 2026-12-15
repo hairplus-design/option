@@ -24,6 +24,7 @@
   const originalGetItem = Storage.prototype.getItem;
   const pending = new Map();
   let writing = false;
+  let applyingGift = false;
   const orderPrefix = '__optionStudioOrder_v1__';
   const orderRecords = new Map();
   const syncedOptions = new Map();
@@ -143,7 +144,7 @@
     };
   }
 
-  async function localOption(row) {
+  async function localOption(row, preview) {
     // Option list needs only the thumbnail; full-size image URLs are issued when an option is opened.
     const photos = (row.photos || []).map((photo) => {
       const path = photo.storagePath || photo.src;
@@ -161,7 +162,7 @@
       smartGiftImage: '',
       smartGiftImageName: row.gift_image_name || '',
       previewPath: row.preview_path || '',
-      preview: row.preview_path ? await signAsset(row.preview_path) : ''
+      preview: preview ?? (row.preview_path ? await signAsset(row.preview_path) : '')
     };
   }
 
@@ -369,9 +370,64 @@
     flushPending();
   };
 
+  window.optionStudioApplyGift = async (targets, gift, progress) => {
+    if (!ready || applyingGift || pending.size || writing) {
+      throw new Error('진행 중인 저장을 완료한 후 다시 적용해 주세요.');
+    }
+    applyingGift = true;
+    const failed = [], saved = new Map();
+    try {
+      // Read the latest products. Never copy the open editor's product, price or layout.
+      const rows = new Map();
+      for (let i = 0; i < targets.length; i += 40) {
+        const ids = targets.slice(i, i + 40).map(item => item.id);
+        const { data, error } = await sb.from(OPTIONS).select('*')
+          .eq('template_key', '스마트스토어').in('id', ids);
+        if (error) throw new Error('선택한 옵션을 불러오지 못했습니다. 연결을 확인해 주세요.');
+        for (const row of data) rows.set(row.id, row);
+      }
+      await ensureOrder('스마트스토어');
+      const path = await uploadAsset(gift.src, gift.path);
+      await document.fonts.ready;
+      for (const item of targets) {
+        try {
+          const row = rows.get(item.id);
+          if (!row || row.name !== item.name || (row.folder_name || '') !== (item.folder || '')) {
+            throw new Error('선택한 옵션이 변경되었습니다.');
+          }
+          const fields = { ...row.fields, smartGiftToggle: true,
+            smartGiftImageHeight: gift.height, smartGiftImageBottom: gift.bottom };
+          const signed = await signAssets((row.photos || []).map(photo => photo.storagePath || photo.src));
+          const preview = await renderGiftPreview({ ...row, fields }, gift.image, signed);
+          const patch = {
+            fields, gift_image_path: path, gift_image_name: gift.name,
+            preview_path: await uploadAsset(preview)
+          };
+          // Refuse to overwrite a newer edit made while this preview was rendering.
+          const { data, error } = await sb.from(OPTIONS).update(patch)
+            .eq('id', row.id).eq('updated_at', row.updated_at).select('*').single();
+          if (error) throw error;
+          const updated = await localOption(data, preview);
+          saved.set(item.id, updated);
+          syncedOptions.set(item.id, updated);
+        } catch (_) {
+          failed.push(item);
+        }
+        progress(saved.size + failed.length);
+      }
+      return failed;
+    } finally {
+      applyingGift = false;
+      if (saved.size) {
+        const current = JSON.parse(memoryOptionsValue);
+        memoryOptionsValue = JSON.stringify(current.map(item => saved.get(item.id) || item));
+      }
+    }
+  };
+
   $('retryCloudSave').onclick = flushPending;
   window.addEventListener('beforeunload', event => {
-    if (!pending.size) return;
+    if (!pending.size && !applyingGift) return;
     event.preventDefault();
     event.returnValue = true;
   });
@@ -411,7 +467,7 @@
       }
       const folders = {};
       for (const row of f.data) (folders[row.template_key] ||= []).push(row.name);
-      const options = await Promise.all(orderedOptions(o.data).map(localOption));
+      const options = await Promise.all(orderedOptions(o.data).map(row => localOption(row)));
       originalSetItem.call(localStorage, keys.templates, JSON.stringify(templates));
       originalSetItem.call(localStorage, keys.folders, JSON.stringify(folders));
       memoryOptionsValue = JSON.stringify(options);
