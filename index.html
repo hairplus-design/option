@@ -691,10 +691,11 @@ function saveNamedOption(confirmed){
   item.folder=activeOptionFolder==='__all__'||activeOptionFolder==='__none__'?'':activeOptionFolder;
   item.id=arr[existing]?.id||((window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now())+'_'+Math.random().toString(36).slice(2));
   if(existing>=0){
-   item.folder=arr[existing].folder||item.folder;
-   arr.splice(existing,1);
+   item.folder=arr[existing].folder||'';
+   arr[existing]=item;
+  }else{
+   arr.unshift(item);
   }
-  arr.unshift(item);
   localStorage.setItem(savedOptionsKey,JSON.stringify(arr));
   renderSavedOptions();
   optionNameDialog.close();
