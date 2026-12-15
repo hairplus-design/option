@@ -6,11 +6,19 @@
   const TEMPLATES = 'option_studio_templates';
   const FOLDERS = 'option_studio_folders';
   const OPTIONS = 'option_studio_options';
-  const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
-  const callbackHash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
-  const callbackQuery = new URLSearchParams(window.location.search);
-  const callbackType = callbackHash.get('type') || callbackQuery.get('type');
-  let inviteFlow = callbackType === 'invite' || callbackQuery.has('code') || callbackQuery.has('token_hash');
+  // The callback is processed once below. Never reuse an unrelated cached
+  // login when the invitation itself failed.
+  const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+    auth: { detectSessionInUrl: false }
+  });
+  const setupKey = 'optionStudioPasswordSetup';
+  let passwordUserId = null;
+  function rememberSetup(id) {
+    try {
+      if (id) sessionStorage.setItem(setupKey, id);
+      else sessionStorage.removeItem(setupKey);
+    } catch (_) { /* Private browsing may disable tab storage. */ }
+  }
 
   const originalSetItem = Storage.prototype.setItem;
   const originalGetItem = Storage.prototype.getItem;
@@ -38,6 +46,7 @@
     $('cloudPasswordStatus').textContent = '';
     $('cloudPasswordHint').textContent = message || '사이트에서 사용할 비밀번호를 설정하거나 변경하세요.';
     $('cloudPasswordModal').hidden = false;
+    $('cloudNewPassword').focus();
   };
 
   const json = (value, fallback) => {
@@ -427,11 +436,15 @@
   };
   window.optionStudioSignAssets = signAssets;
 
-  async function startForUser(user, { invitation = false } = {}) {
+  async function startForUser(user, { setup = false } = {}) {
+    passwordUserId = user.id;
+    if (setup) {
+      rememberSetup(user.id);
+      openPasswordSetup((user.email || '인증된 계정') + ' 계정으로 로그인했습니다. 다음 로그인에 사용할 비밀번호를 설정하세요.');
+    }
     loginMessage('공용 옵션과 템플릿을 불러오는 중입니다.');
-    // Draft work is local to this browser session and starts empty after every login/page load.
-    originalSetItem.call(localStorage, keys.workspace, '{}');
     try {
+      originalSetItem.call(localStorage, keys.workspace, '{}');
       await mergeLegacyLocalOnce();
       await loadRemote();
       ready = true;
@@ -441,7 +454,6 @@
       renderSavedOptions();
       restoreWorkspace('스마트스토어');
       cloudMessage('');
-      if (invitation) openPasswordSetup('초대가 수락되어 로그인되었습니다. 이 화면에서 비밀번호를 설정하면 다음부터 이메일과 비밀번호로 로그인할 수 있습니다.');
 
     } catch (error) {
       loginMessage(`연결에 실패했습니다: ${error.message || error}`, true);
@@ -453,13 +465,16 @@
     event.preventDefault();
     const email = $('cloudEmail').value.trim();
     const password = $('cloudPassword').value;
-    const button = $('cloudLoginButton');
-    button.disabled = true;
+    if (loginButton.disabled) return;
+    busy(true);
     loginMessage('로그인 중입니다.');
-    const { data, error } = await sb.auth.signInWithPassword({ email, password });
-    button.disabled = false;
-    if (error) return loginMessage(`로그인에 실패했습니다: ${error.message}`, true);
-    await startForUser(data.user);
+    try {
+      const { data, error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) return loginMessage('로그인에 실패했습니다. 이메일과 비밀번호를 확인해 주세요.', true);
+      await startForUser(data.user);
+    } catch (_) {
+      loginMessage('로그인에 실패했습니다. 연결을 확인해 주세요.', true);
+    } finally { busy(false); }
   });
 
   $('cloudLogout').addEventListener('click', async () => {
@@ -478,12 +493,13 @@
       });
       return;
     }
+    rememberSetup(null);
     await sb.auth.signOut();
     location.reload();
   });
   $('cloudSetPassword').addEventListener('click', () => openPasswordSetup());
   $('cloudPasswordLater').addEventListener('click', () => {
-    inviteFlow = false;
+    rememberSetup(null);
     $('cloudPasswordModal').hidden = true;
     history.replaceState(null, '', window.location.pathname);
   });
@@ -499,9 +515,13 @@
     status.style.color = '#536175';
     status.textContent = '비밀번호를 저장하는 중입니다.';
     try {
+      const current = await sb.auth.getUser();
+      if (!passwordUserId || current.data?.user?.id !== passwordUserId) {
+        throw new Error('로그인 계정이 변경되었거나 인증이 만료되었습니다. 다시 로그인해 주세요.');
+      }
       const { error } = await sb.auth.updateUser({ password });
       if (error) throw error;
-      inviteFlow = false;
+      rememberSetup(null);
       status.style.color = '#237a4b';
       status.textContent = '비밀번호를 설정했습니다. 다음부터 이메일과 비밀번호로 로그인하면 됩니다.';
       history.replaceState(null, '', window.location.pathname);
@@ -532,16 +552,81 @@
     }
   };
 
+  const requestLink = $('cloudRequestLink');
+  const loginButton = $('cloudLoginButton');
+  function busy(value) {
+    loginButton.disabled = requestLink.disabled = value;
+  }
+
+  requestLink.addEventListener('click', async () => {
+    const email = $('cloudEmail');
+    if (!email.reportValidity()) return;
+    busy(true);
+    loginMessage('비밀번호 설정 메일을 요청하고 있습니다.');
+    try {
+      const { error } = await sb.auth.resetPasswordForEmail(email.value.trim(), {
+        redirectTo: window.location.origin + window.location.pathname
+      });
+      if (error) throw error;
+      loginMessage('등록된 이메일이면 설정 링크가 발송됩니다. 가장 최근 메일의 링크를 열어 주세요. 메일이 오지 않으면 관리자에게 문의해 주세요.');
+    } catch (error) {
+      loginMessage(error.status === 429
+        ? '메일 요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.'
+        : '메일을 요청하지 못했습니다. 관리자에게 초대와 메일 발송 설정을 확인해 달라고 요청해 주세요.', true);
+    } finally { busy(false); }
+  });
+
+  function linkProblem(code) {
+    const expired = code === 'otp_expired' || code === 'expired_token';
+    loginMessage((expired
+      ? '링크가 만료되었거나 이미 사용되었습니다.'
+      : '이 링크로 로그인할 수 없습니다. 가장 최근 메일의 링크를 열어 주세요.') +
+      ' 초대받은 이메일을 입력하고 ‘비밀번호 설정 메일 받기’를 눌러 주세요.', true);
+    $('cloudEmail').focus();
+  }
+
   async function bootstrapAuth() {
-    const tokenHash = callbackQuery.get('token_hash');
-    if (tokenHash && callbackType === 'invite') {
-      const { data, error } = await sb.auth.verifyOtp({ token_hash: tokenHash, type: 'invite' });
-      if (error) return loginMessage('초대 링크를 확인하지 못했습니다. 링크가 만료되었을 수 있습니다. (' + error.message + ')', true);
-      return startForUser(data.user, { invitation: true });
-    }
-    const { data, error } = await sb.auth.getSession();
-    if (error) return loginMessage(error.message, true);
-    if (data.session) return startForUser(data.session.user, { invitation: inviteFlow });
+    const hash = new URLSearchParams(window.location.hash.slice(1));
+    const query = new URLSearchParams(window.location.search);
+    const value = key => hash.get(key) || query.get(key);
+    const type = value('type');
+    const tokenHash = value('token_hash');
+    const code = value('code');
+    const access = value('access_token');
+    const refresh = value('refresh_token');
+    const failure = value('error_code') || value('error') || value('error_description');
+    const isLink = failure || tokenHash || code || access || refresh ||
+      type === 'invite' || type === 'recovery';
+    busy(true);
+    try {
+      if (!isLink) {
+        const { data, error } = await sb.auth.getSession();
+        if (error) throw error;
+        if (!data.session) return;
+        const user = data.session.user;
+        let setup = false;
+        try { setup = sessionStorage.getItem(setupKey) === user.id; } catch (_) {}
+        return await startForUser(user, { setup });
+      }
+      history.replaceState(null, '', window.location.pathname);
+      if (failure) return linkProblem(failure);
+      loginMessage('이메일 링크를 확인하고 있습니다.');
+      let result;
+      if (tokenHash && ['invite', 'recovery', 'email', 'magiclink'].includes(type)) {
+        result = await sb.auth.verifyOtp({ token_hash: tokenHash, type });
+      } else if (access && refresh) {
+        result = await sb.auth.setSession({ access_token: access, refresh_token: refresh });
+      } else if (code) {
+        result = await sb.auth.exchangeCodeForSession(code);
+      } else {
+        return linkProblem();
+      }
+      if (result.error || !result.data?.session?.user) return linkProblem(result.error?.code);
+      await startForUser(result.data.session.user, { setup: true });
+    } catch (error) {
+      if (isLink) linkProblem(error.code);
+      else loginMessage('로그인 상태를 확인하지 못했습니다. 다시 로그인해 주세요.', true);
+    } finally { busy(false); }
   }
   bootstrapAuth();
 })();
