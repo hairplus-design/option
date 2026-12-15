@@ -302,7 +302,7 @@ function refreshPhotos(){
   const name=document.createElement('span');name.textContent=im._name||im.name||'';name.style.flex='1';
   const del=document.createElement('button');del.textContent='삭제';del.onclick=()=>{photos.splice(i,1);refreshPhotos();draw();persistWorkspace()};
   const duplicate=document.createElement('button');duplicate.type='button';duplicate.className='clone';duplicate.textContent='복제';duplicate.title='같은 이미지를 한 장 더 추가합니다';duplicate.onclick=()=>{const copy=new Image();copy.crossOrigin='anonymous';copy._src=im._src||im.src;copy._name=im._name||im.name||'';copy.name=copy._name;copy._storagePath=im._storagePath||'';copy.targetHeight=im.targetHeight||400;copy.gapAfter=im.gapAfter??10;copy.bottomMargin=im.bottomMargin??0;copy.onload=()=>{const index=photos.indexOf(im);if(index<0)return;photos.splice(index+1,0,copy);refreshPhotos();draw();persistWorkspace()};copy.onerror=()=>alert('이미지를 복제하지 못했습니다. 다시 시도해 주세요.');copy.src=im.currentSrc||im.src};
-  top.append(thumb,name,del,duplicate);
+  top.append(thumb,name,duplicate,del);
   const controls=document.createElement('div');controls.className='photo-controls';
   [['높이(px)','targetHeight',im.targetHeight||400],['간격(px)','gapAfter',im.gapAfter??10],['하단 여백(px)','bottomMargin',im.bottomMargin??0]].forEach(([label,key,value])=>{
    const wrap=document.createElement('label');wrap.textContent=label;const input=document.createElement('input');input.type='number';input.min=key==='gapAfter'?'-1000':'0';input.step='1';input.value=value;
