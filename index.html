@@ -274,8 +274,18 @@ function renderProduct(canvas,activeTemplate,cfg,photos,smartGiftImage,selected,
  // content frame: exact 396 x 793 at 17,27
  ctx.save();
  if(!themedFrame){ctx.shadowColor='rgba(30,45,70,0.14)';ctx.shadowBlur=14;ctx.shadowOffsetX=0;ctx.shadowOffsetY=3;}
- ctx.beginPath();ctx.rect(FIX.contentX,FIX.contentY,FIX.contentW,FIX.contentH);ctx.fillStyle='#fff';ctx.fill();
- if(themedFrame)ctx.clip();
+ const frameRadius=15;
+ ctx.beginPath();
+ if(themedFrame)ctx.roundRect(FIX.contentX,FIX.contentY,FIX.contentW,FIX.contentH,frameRadius);
+ else ctx.rect(FIX.contentX,FIX.contentY,FIX.contentW,FIX.contentH);
+ ctx.fillStyle='#fff';ctx.fill();
+ if(themedFrame){
+  // Leave the outer 3px of the white frame visible around the content.
+  const inset=3;
+  ctx.beginPath();
+  ctx.roundRect(FIX.contentX+inset,FIX.contentY+inset,FIX.contentW-2*inset,FIX.contentH-2*inset,frameRadius-inset);
+  ctx.clip();
+ }
  else ctx.restore();
  // Badge exact 107 x 107, inset 25px from top and right content edges
  const smartstoreOffset=activeTemplate==='스마트스토어';
@@ -383,13 +393,7 @@ function renderProduct(canvas,activeTemplate,cfg,photos,smartGiftImage,selected,
  ctx.textAlign='center';ctx.fillStyle='#fff';ctx.font=`300 24px ${FONT}`;ctx.fillText('제품 자세히 보기',210,py+211);
  if(arrowImage.complete&&arrowImage.naturalWidth){ctx.drawImage(arrowImage,(W-arrowImage.naturalWidth)/2,py+210);}
  if(activeTemplate==='스마트스토어'&&$('naverExclusiveToggle').checked&&naverExclusiveImage.complete&&naverExclusiveImage.naturalWidth){ctx.drawImage(naverExclusiveImage,FIX.contentX+15,FIX.contentY+15)}
- if(themedFrame){
-  ctx.restore();
-  ctx.save();
-  ctx.strokeStyle='#ffffff';ctx.lineWidth=3;
-  ctx.strokeRect(FIX.contentX+1.5,FIX.contentY+1.5,FIX.contentW-3,FIX.contentH-3);
-  ctx.restore();
- }
+ if(themedFrame)ctx.restore();
  if(selected==='photos'){const q=cfg.photoPos;ctx.save();ctx.strokeStyle='#287de0';ctx.lineWidth=1;ctx.setLineDash([4,3]);ctx.strokeRect(q.x-75,q.y-45,150,90);ctx.restore()}
 }
 function drawGift(){
