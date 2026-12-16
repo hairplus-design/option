@@ -38,7 +38,7 @@ function composeOptionName(keys) {
 }
 
 function setupOptionNameInput(input, toggle) {
-  let korean = true, keys = '', start = 0, rendered = '';
+  let korean = false, keys = '', start = 0, rendered = '';
   function reset() { keys = rendered = ''; }
   function setMode(enabled) {
     reset();
@@ -66,5 +66,5 @@ function setupOptionNameInput(input, toggle) {
     rendered = composeOptionName(keys);
     input.setRangeText(rendered, start, input.selectionEnd, 'end');
   });
-  return () => setMode(true);
+  return () => setMode(false);
 }

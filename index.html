@@ -105,9 +105,9 @@ dialog.cloud-password-card::backdrop{background:#15223866}
  <h2 id="optionNameHeading">옵션 저장</h2>
  <form id="optionNameForm">
   <label for="optionNameInput">옵션명</label>
-  <input id="optionNameInput" type="text" lang="ko" autocomplete="off" spellcheck="false" required pattern=".*\S.*" autofocus>
+  <input id="optionNameInput" type="text" lang="en" autocapitalize="off" autocomplete="off" spellcheck="false" required pattern=".*\S.*" autofocus>
   <div class="cloud-password-actions">
-   <button type="button" class="secondary" id="optionNameMode">영문 입력으로 전환</button>
+   <button type="button" class="secondary" id="optionNameMode">한글 입력으로 전환</button>
    <button type="button" class="secondary" id="cancelOptionName">취소</button>
    <button type="submit" id="submitOptionName">저장</button>
   </div>
@@ -138,7 +138,7 @@ dialog.cloud-password-card::backdrop{background:#15223866}
   </div>
  </form>
 </dialog>
-<script src="./option-name.js"></script>
+<script src="./option-name.js?v=2"></script>
 <dialog id="cloudPasswordModal" class="cloud-password-card" aria-label="비밀번호 설정">
  <form id="cloudPasswordForm">
   <h2>비밀번호 설정</h2>
