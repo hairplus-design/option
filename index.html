@@ -722,7 +722,35 @@ $('saveTemplate').onclick=()=>{
  }
  showNotice('템플릿 저장 완료','템플릿을 저장했습니다.',name);
 };
-$('loadTemplate').onclick=()=>{const s=JSON.parse(localStorage.getItem('optionStudioFixedTemplates')||'{}')[$('savedTemplates').value];if(!s)return;cfg={...cfg,themeBackground:false,photoOffset:0,...s};$('extraRowToggleWrap').classList.toggle('hide',activeTemplate!=='스마트스토어');$('extraRowInputs').classList.toggle('hide',activeTemplate!=='스마트스토어'||!$('extraRowToggle').checked);$('smartstoreTemplateSettings').classList.toggle('hide',activeTemplate!=='스마트스토어');$('kashoraTemplateSettings').classList.toggle('hide',activeTemplate!=='카쇼라');$('giftTemplateSettings').classList.toggle('hide',activeTemplate!=='선물세트');restoreThemeColor();$('highlightColor').value=cfg.highlight;$('kashoraThemeColor').value=cfg.kashoraTheme||'#7eaff1';$('giftGradientColor').value=cfg.giftGradient||'#ececf8';$('giftMainColor').value=cfg.giftTheme||'#4e76cd';$('giftIcon').value=cfg.giftIcon||'box';setPhotoAlign(cfg.photoAlign||'center');draw()};
+$('loadTemplate').onclick=()=>{
+ const s=JSON.parse(localStorage.getItem('optionStudioFixedTemplates')||'{}')[$('savedTemplates').value];
+ if(!s)return;
+ if(activeTemplate==='스마트스토어'){
+  // Older color presets also contain the layout of the product they were saved from.
+  cfg.theme=s.theme??cfg.theme;
+  cfg.highlight=s.highlight??cfg.highlight;
+  cfg.themeBackground=s.themeBackground===true;
+  restoreThemeColor();
+  $('highlightColor').value=cfg.highlight;
+  draw();
+  persistWorkspace();
+  return;
+ }
+ cfg={...cfg,themeBackground:false,photoOffset:0,...s};
+ $('extraRowToggleWrap').classList.toggle('hide',activeTemplate!=='스마트스토어');
+ $('extraRowInputs').classList.toggle('hide',activeTemplate!=='스마트스토어'||!$('extraRowToggle').checked);
+ $('smartstoreTemplateSettings').classList.toggle('hide',activeTemplate!=='스마트스토어');
+ $('kashoraTemplateSettings').classList.toggle('hide',activeTemplate!=='카쇼라');
+ $('giftTemplateSettings').classList.toggle('hide',activeTemplate!=='선물세트');
+ restoreThemeColor();
+ $('highlightColor').value=cfg.highlight;
+ $('kashoraThemeColor').value=cfg.kashoraTheme||'#7eaff1';
+ $('giftGradientColor').value=cfg.giftGradient||'#ececf8';
+ $('giftMainColor').value=cfg.giftTheme||'#4e76cd';
+ $('giftIcon').value=cfg.giftIcon||'box';
+ setPhotoAlign(cfg.photoAlign||'center');
+ draw()
+};
 
 const savedOptionsKey='optionStudioSavedOptionsV1';
 const savedFoldersKey='optionStudioSavedOptionFoldersV1';
