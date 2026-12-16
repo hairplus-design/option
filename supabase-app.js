@@ -590,7 +590,7 @@
   $('downloadSelectedOptions').onclick = async () => {
     const entries = selectedOptionEntries();
     if (!entries.length) return showNotice('선택 항목 저장','저장할 옵션 이미지를 선택하세요.');
-    if (activeTemplate === '선물세트') return downloadSavedGiftSets(entries.map(({ item }) => item));
+    if (activeTemplate === '선물세트') return downloadSavedGiftSets(entries);
     for (const { item, filename } of entries) {
       try {
         const response = await fetch(item.preview);
