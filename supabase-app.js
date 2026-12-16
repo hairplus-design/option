@@ -26,6 +26,7 @@
   let writing = false;
   let applyingGift = false;
   const orderPrefix = '__optionStudioOrder_v1__';
+  const folderPrefix = '__optionStudioFolders_v1__';
   const orderRecords = new Map();
   const syncedOptions = new Map();
   const signedAssetCache = new Map();
@@ -169,7 +170,7 @@
   async function writeTemplatesCache(raw) {
     const obj = json(raw, {});
     for (const [name, config] of Object.entries(obj)) {
-      if (name.startsWith(orderPrefix)) continue;
+      if (name.startsWith(orderPrefix) || name.startsWith(folderPrefix)) continue;
       // The original site keeps saved color/layout presets in one shared list.
       const { error } = await sb.from(TEMPLATES).upsert({
         template_key: '스마트스토어', name, config,
@@ -362,6 +363,20 @@
     flushPending();
   }
 
+  // Store only relationships. Moving a folder leaves its options and storage paths intact.
+  window.optionStudioSaveFolderParents = (template, links) => {
+    if (!ready || syncing) return;
+    const name = folderPrefix + template;
+    pending.set(name, async () => {
+      const { error } = await sb.from(TEMPLATES).upsert({
+        template_key: '스마트스토어', name, config: { links },
+        updated_by: (await sb.auth.getUser()).data.user?.id
+      }, { onConflict: 'template_key,name' });
+      if (error) throw error;
+    });
+    flushPending();
+  };
+
   window.optionStudioSaveOrder = (template, items) => {
     if (!ready || syncing) return;
     const ids = items.filter(item => item.template === template).map(item => item.id);
@@ -457,9 +472,23 @@
     syncing = true;
     try {
       const templates = {};
+      folderParentsByTemplate.clear();
       orderRecords.clear();
       for (const row of t.data) {
-        if (row.name.startsWith(orderPrefix) && Array.isArray(row.config?.ids)) {
+        if (row.name.startsWith(folderPrefix)) {
+          const template = row.name.slice(folderPrefix.length);
+          const names = new Set(f.data.filter(folder => folder.template_key === template).map(folder => folder.name));
+          const links = Array.isArray(row.config?.links) ? row.config.links : [];
+          const parents = new Map();
+          for (const pair of links) {
+            if (!Array.isArray(pair)) continue;
+            const [child, parent] = pair;
+            if (names.has(child) && names.has(parent) && !folderPath(parent, parents).includes(child)) {
+              parents.set(child, parent);
+            }
+          }
+          folderParentsByTemplate.set(template, [...parents]);
+        } else if (row.name.startsWith(orderPrefix) && Array.isArray(row.config?.ids)) {
           orderRecords.set(row.name.slice(orderPrefix.length), row.config.ids);
         } else {
           templates[row.name] = row.config;

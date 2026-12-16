@@ -33,8 +33,15 @@ textarea{resize:none}input[type=color]{height:38px;padding:3px}.upload{display:b
 .canvaswrap.gift-preview{width:min(100%,860px,calc((100cqh - 16px) * 860 / 600 + 16px))}
 .canvaswrap canvas{width:100%;height:auto;display:block;background:#f9f9f9;touch-action:none}
 .color-note{font-size:11px;color:#7b8492;margin-top:6px}.saved-options{background:#fff;border:1px solid #e6eaf0;border-radius:15px;padding:14px;box-shadow:0 4px 18px #24324a08;align-self:start}.saved-options h2{margin-bottom:10px}.saved-option{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #edf0f5;cursor:pointer;font-size:12px}.saved-option img,.saved-option canvas{width:54px;height:70px;object-fit:contain;background:#f4f6f9;border:1px solid #e6eaf0;border-radius:4px}.saved-option span{flex:1;overflow-wrap:anywhere}.saved-option button{border:0;background:#fff0f0;color:#b33;border-radius:5px;padding:5px;cursor:pointer}.saved-option button.rename{background:#edf4ff;color:#24518b}
-.saved-toolbar{display:flex;gap:6px;margin:8px 0;flex-wrap:wrap}.saved-toolbar button,.folder-chip{border:1px solid #dfe4ec;background:#fff;color:#344054;border-radius:7px;padding:7px 9px;font-size:11px;cursor:pointer}.saved-toolbar button.primary{background:#263449;color:#fff;border-color:#263449}
-.folder-list{display:flex;gap:5px;flex-wrap:wrap;margin:8px 0 10px}.folder-chip.active{background:#eaf2ff;border-color:#9bbcf0;color:#24518b;font-weight:700}.folder-chip.drop-target{outline:2px dashed #78aaf1;background:#eef5ff}
+.saved-toolbar{display:grid;grid-template-columns:1fr 1.35fr 1.15fr 1fr;gap:4px;margin:8px 0}.saved-toolbar button,.folder-chip{border:1px solid #dfe4ec;background:#fff;color:#344054;border-radius:7px;padding:7px 9px;font-size:11px;cursor:pointer}.saved-toolbar button.primary{background:#263449;color:#fff;border-color:#263449}
+.saved-toolbar button{padding:7px 2px;min-width:0;word-break:keep-all;overflow-wrap:anywhere}
+.folder-list{display:flex;gap:5px;flex-wrap:wrap;margin:8px 0 10px}
+.folder-chip{max-width:100%;overflow-wrap:anywhere}
+.folder-chip[draggable=true]{cursor:grab}
+.folder-chip.ancestor{color:#24518b;border-color:#9bbcf0}
+.subfolders{padding:7px 0 0 12px;border-top:1px solid #e6eaf0}
+.subfolders::before{content:'↳';align-self:center;color:#75859d;font-size:13px}
+.folder-chip.active{background:#eaf2ff;border-color:#9bbcf0;color:#24518b;font-weight:700}.folder-chip.drop-target{outline:2px dashed #78aaf1;background:#eef5ff}
 .saved-option{cursor:grab}.saved-option.dragging{opacity:.45}.saved-option.drop-target{background:#f2f6fc;outline:1px dashed #8aa9d2}.saved-option input[type=checkbox]{width:16px;height:16px;flex:0 0 16px;margin:0;cursor:pointer}.saved-option span{min-width:0}
 .saved-option-number{display:block;margin-bottom:3px;font-size:11px;line-height:1.2;font-weight:600;color:#63748d;font-variant-numeric:tabular-nums}
 .folder-empty{padding:8px;border:1px dashed #cbd5e1;border-radius:8px;color:#8993a2;font-size:11px;text-align:center}
@@ -44,6 +51,7 @@ textarea{resize:none}input[type=color]{height:38px;padding:3px}.upload{display:b
  .price-input-row{grid-template-columns:repeat(2,minmax(0,1fr))}
  .price-input-row label{white-space:normal}
  .saved-option button{white-space:nowrap}
+ .saved-toolbar button{font-size:10px}
 }
 @media(max-width:959px){
  main{grid-template-columns:minmax(320px,1fr) minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr))}
@@ -232,9 +240,14 @@ dialog.cloud-password-card::backdrop{background:#15223866}
  <div class="preview-stage"><div class="canvaswrap"><canvas id="art" width="430" height="847"></canvas></div></div>
 </section>
 <aside class="saved-options" tabindex="0" aria-label="옵션 목록"><h2>옵션 목록</h2>
- <div class="saved-toolbar"><button type="button" id="createOptionFolder">＋ 폴더 생성</button><button type="button" id="deleteOptionFolder">폴더 삭제</button></div>
  <div class="folder-list" id="optionFolderList"></div>
- <div class="saved-toolbar"><button type="button" id="selectAllOptions">전체 선택</button><button type="button" class="primary" id="downloadSelectedOptions">선택 항목 저장</button></div>
+ <div id="optionSubfolderList"></div>
+ <div class="saved-toolbar">
+  <button type="button" id="selectAllOptions">전체 선택</button>
+  <button type="button" class="primary" id="downloadSelectedOptions">선택 항목 저장</button>
+  <button type="button" id="createOptionFolder">＋ 폴더 생성</button>
+  <button type="button" id="deleteOptionFolder">폴더 삭제</button>
+ </div>
  <div id="savedOptionList"></div></aside>
 </main>
 <script>
@@ -751,7 +764,7 @@ function showNotice(title,message,subject=''){
 }
 $('saveTemplate').onclick=()=>{
  const name=$('templateName').value||'기본 고정 템플릿';
- if(name.startsWith('__optionStudioOrder_v1__'))return showNotice('템플릿 저장','다른 템플릿 이름을 입력해 주세요.');
+ if(name.startsWith('__optionStudioOrder_v1__')||name.startsWith('__optionStudioFolders_v1__'))return showNotice('템플릿 저장','다른 템플릿 이름을 입력해 주세요.');
  try{
   const templates=JSON.parse(localStorage.getItem('optionStudioFixedTemplates')||'{}');
   templates[name]=snapshot();
@@ -819,11 +832,120 @@ function reorderSavedOptions(draggedIds,targetId,insertAfter){
  renderSavedOptions();
 }
 
-function renderOptionFolders(){
- const box=$('optionFolderList');box.innerHTML='';
+const folderDragType='application/x-option-studio-folder';
+const folderParentsByTemplate=new Map();
+function getFolderParents(){
+ return new Map(folderParentsByTemplate.get(activeTemplate)||[]);
+}
+function saveFolderParents(parents){
+ folderParentsByTemplate.set(activeTemplate,[...parents]);
+ window.optionStudioSaveFolderParents(activeTemplate,[...parents]);
+}
+function folderPath(folder,parents){
+ const path=[];
+ while(folder&&!path.includes(folder)){
+  path.unshift(folder);
+  folder=parents.get(folder);
+ }
+ return path;
+}
+function moveOptionFolder(source,target){
  const folders=getOptionFolders();
- const addChip=(id,label)=>{const b=document.createElement('button');b.type='button';b.className='folder-chip'+(activeOptionFolder===id?' active':'');b.textContent=label;b.onclick=()=>{activeOptionFolder=id;renderSavedOptions()};b.ondragover=e=>{e.preventDefault();e.dataTransfer.dropEffect='move';b.classList.add('drop-target')};b.ondragleave=()=>b.classList.remove('drop-target');b.ondrop=e=>{e.preventDefault();b.classList.remove('drop-target');let ids=[];try{ids=JSON.parse(e.dataTransfer.getData('application/x-option-studio-ids')||'[]')}catch(_){}if(!ids.length){const raw=e.dataTransfer.getData('text/plain');if(raw)ids=[raw]}if(!ids.length)return;const arr=getSavedOptions();const moving=arr.filter(x=>ids.includes(optionId(x))&&(x.template||'스마트스토어')===activeTemplate);moving.forEach(item=>item.folder=id==='__none__'?'':id);localStorage.setItem(savedOptionsKey,JSON.stringify(arr));moving.forEach(item=>selectedOptionIds.delete(optionId(item)));activeOptionFolder=id==='__all__'?'__all__':id;renderSavedOptions()};box.append(b)};
- addChip('__all__','전체');folders.forEach(f=>addChip(f,f));addChip('__none__','미분류');
+ const parents=getFolderParents();
+ if(!folders.includes(source)||target==='__none__')return;
+ if(target==='__all__'){
+  if(!parents.delete(source))return;
+ }else{
+  if(!folders.includes(target)||folderPath(target,parents).includes(source)||parents.get(source)===target)return;
+  parents.set(source,target);
+ }
+ saveFolderParents(parents);
+ activeOptionFolder=source;
+ renderSavedOptions();
+}
+function dropOptionsInFolder(event,id){
+ let ids=[];
+ try{ids=JSON.parse(event.dataTransfer.getData('application/x-option-studio-ids')||'[]')}catch(_){}
+ if(!ids.length){
+  const raw=event.dataTransfer.getData('text/plain');
+  if(raw)ids=[raw];
+ }
+ if(!ids.length)return;
+ const arr=getSavedOptions();
+ const moving=arr.filter(item=>ids.includes(optionId(item))&&(item.template||'스마트스토어')===activeTemplate);
+ if(!moving.length)return;
+ moving.forEach(item=>item.folder=id==='__none__'||id==='__all__'?'':id);
+ localStorage.setItem(savedOptionsKey,JSON.stringify(arr));
+ moving.forEach(item=>selectedOptionIds.delete(optionId(item)));
+ activeOptionFolder=id;
+ renderSavedOptions();
+}
+let folderHoverTimer;
+function renderOptionFolders(){
+ clearTimeout(folderHoverTimer);
+ const box=$('optionFolderList'),sub=$('optionSubfolderList');
+ box.replaceChildren();
+ const folders=getOptionFolders(),parents=getFolderParents();
+ const path=folderPath(activeOptionFolder,parents);
+ const children=parent=>folders.filter(name=>parents.get(name)===parent);
+ function addChip(container,id,label){
+  const folder=id!=='__all__'&&id!=='__none__';
+  const b=document.createElement('button');
+  b.type='button';
+  b.className='folder-chip';
+  b.textContent=label;
+  b.classList.toggle('active',id===activeOptionFolder);
+  b.classList.toggle('ancestor',id!==activeOptionFolder&&path.includes(id));
+  b.setAttribute('aria-pressed',String(id===activeOptionFolder));
+  b.onclick=()=>{activeOptionFolder=id;renderSavedOptions()};
+  if(folder){
+   b.draggable=true;
+   b.ondragend=()=>box.querySelectorAll('.drop-target').forEach(el=>el.classList.remove('drop-target'));
+   b.ondragstart=e=>{
+    e.dataTransfer.setData(folderDragType,id);
+    e.dataTransfer.effectAllowed='move';
+   };
+  }
+  b.ondragover=e=>{
+   if(id==='__none__'&&e.dataTransfer.types.includes(folderDragType))return;
+   e.preventDefault();
+   e.dataTransfer.dropEffect='move';
+   if(b.classList.contains('drop-target'))return;
+   b.classList.add('drop-target');
+   if(folder&&children(id).length&&!e.dataTransfer.types.includes(folderDragType)){
+    clearTimeout(folderHoverTimer);
+    folderHoverTimer=setTimeout(()=>showChildren(folderPath(id,parents),container),450);
+   }
+  };
+  b.ondragleave=()=>{clearTimeout(folderHoverTimer);b.classList.remove('drop-target')};
+  b.ondrop=e=>{
+   e.preventDefault();
+   clearTimeout(folderHoverTimer);
+   b.classList.remove('drop-target');
+   const source=e.dataTransfer.getData(folderDragType);
+   if(source)moveOptionFolder(source,id);
+   else dropOptionsInFolder(e,id);
+  };
+  container.append(b);
+ }
+ function showChildren(branch,from=box){
+  if(from===box)sub.replaceChildren();
+  else while(from.nextElementSibling)from.nextElementSibling.remove();
+  for(const parent of branch.slice(from===box?0:Number(from.dataset.depth))){
+   const names=children(parent);
+   if(!names.length)break;
+   const row=document.createElement('div');
+   row.className='folder-list subfolders';
+   row.dataset.depth=String(sub.children.length+1);
+   row.setAttribute('aria-label',parent+' 하위 폴더');
+   for(const name of names)addChip(row,name,name);
+   sub.append(row);
+  }
+ }
+ addChip(box,'__all__','전체');
+ children(undefined).forEach(name=>addChip(box,name,name));
+ addChip(box,'__none__','미분류');
+ showChildren(path);
 }
 // Number each template before folder and selection filters.
 function savedOptionEntries(){
@@ -880,10 +1002,10 @@ function renderSavedOptions(){
   if(activeOptionFolder!=='__all__'&&activeOptionFolder!=='__none__'&&item.folder!==activeOptionFolder)return;
   const row=document.createElement('div');row.className='saved-option';row.draggable=true;
   row.ondragstart=e=>{row.classList.add('dragging');const draggedId=optionId(item);const ids=selectedOptionIds.has(draggedId)?[...selectedOptionIds]:[draggedId];e.dataTransfer.setData('application/x-option-studio-ids',JSON.stringify(ids));e.dataTransfer.setData('text/plain',draggedId);e.dataTransfer.effectAllowed='move'};
-  row.ondragend=()=>row.classList.remove('dragging');
-  row.ondragover=e=>{e.preventDefault();e.dataTransfer.dropEffect='move';row.classList.add('drop-target')};
+  row.ondragend=()=>{row.classList.remove('dragging');renderOptionFolders()};
+  row.ondragover=e=>{if(e.dataTransfer.types.includes(folderDragType))return;e.preventDefault();e.dataTransfer.dropEffect='move';row.classList.add('drop-target')};
   row.ondragleave=e=>{if(!row.contains(e.relatedTarget))row.classList.remove('drop-target')};
-  row.ondrop=e=>{e.preventDefault();e.stopPropagation();row.classList.remove('drop-target');let ids=[];try{ids=JSON.parse(e.dataTransfer.getData('application/x-option-studio-ids')||'[]')}catch(_){}if(!ids.length){const raw=e.dataTransfer.getData('text/plain');if(raw)ids=[raw]}if(!ids.length)return;const rect=row.getBoundingClientRect();reorderSavedOptions(ids,optionId(item),e.clientY>rect.top+rect.height/2)};
+  row.ondrop=e=>{if(e.dataTransfer.types.includes(folderDragType))return;e.preventDefault();e.stopPropagation();row.classList.remove('drop-target');let ids=[];try{ids=JSON.parse(e.dataTransfer.getData('application/x-option-studio-ids')||'[]')}catch(_){}if(!ids.length){const raw=e.dataTransfer.getData('text/plain');if(raw)ids=[raw]}if(!ids.length)return;const rect=row.getBoundingClientRect();reorderSavedOptions(ids,optionId(item),e.clientY>rect.top+rect.height/2)};
 
   const check=document.createElement('input');check.type='checkbox';check.checked=selectedOptionIds.has(optionId(item));check.setAttribute('aria-label',`${item.name} 선택`);check.onclick=e=>e.stopPropagation();check.onchange=()=>{if(check.checked)selectedOptionIds.add(optionId(item));else selectedOptionIds.delete(optionId(item));updateSelectAllLabel()};
   const img=savedOptionThumbnail(item,number);
@@ -995,12 +1117,18 @@ batchDialog.addEventListener('close',()=>{
  $('giftBatchThumb').removeAttribute('src');
 });
 $('createOptionFolder').onclick=()=>{
- showAppDialog({title:'새 폴더 만들기',input:true,action:'만들기',onAccept(name){
+ const parent=getOptionFolders().includes(activeOptionFolder)?activeOptionFolder:null;
+ showAppDialog({title:parent?'하위 폴더 만들기':'새 폴더 만들기',subject:parent||'',input:true,action:'만들기',onAccept(name){
   if(!name)return '폴더 이름을 입력해 주세요.';
   const folders=getOptionFolders();
-  if(folders.includes(name))return '같은 이름의 폴더가 있습니다. 다른 이름을 입력해 주세요.';
+  if(['전체','미분류','__all__','__none__'].includes(name)||folders.includes(name))return '다른 폴더 이름을 입력해 주세요.';
   folders.push(name);
   saveOptionFolders(folders);
+  if(parent){
+   const parents=getFolderParents();
+   parents.set(name,parent);
+   saveFolderParents(parents);
+  }
   activeOptionFolder=name;
   renderSavedOptions();
  }});
@@ -1011,16 +1139,24 @@ $('deleteOptionFolder').onclick=()=>{
   showNotice('폴더 삭제','삭제할 폴더를 먼저 선택하세요.');
   return;
  }
+ const parents=getFolderParents(),parent=parents.get(folder);
+ const children=[...parents].filter(([,p])=>p===folder);
  showAppDialog({title:'폴더 삭제',subject:folder,action:'삭제',danger:true,
-  message:'이 폴더를 삭제할까요? 폴더 안의 옵션 이미지는 미분류로 이동합니다.',
+  message:'이 폴더를 삭제할까요? 폴더 안의 옵션 이미지는 미분류로 이동합니다.'+(children.length?' 하위 폴더는 한 단계 위로 이동합니다.':''),
   onAccept(){
    const arr=getSavedOptions();
    arr.forEach(item=>{
     if((item.template||'스마트스토어')===activeTemplate&&item.folder===folder)item.folder='';
    });
    localStorage.setItem(savedOptionsKey,JSON.stringify(arr));
+   parents.delete(folder);
+   for(const [child] of children){
+    if(parent)parents.set(child,parent);
+    else parents.delete(child);
+   }
+   if(parent||children.length)saveFolderParents(parents);
    saveOptionFolders(getOptionFolders().filter(f=>f!==folder));
-   activeOptionFolder='__all__';
+   activeOptionFolder=parent||'__all__';
    renderSavedOptions();
   }
  });
@@ -1179,4 +1315,4 @@ canvas.addEventListener('pointermove',e=>{if(!drag)return;const q=point(e),pos=d
 canvas.addEventListener('pointerup',()=>drag=null);canvas.addEventListener('pointercancel',()=>drag=null);
 $('download').onclick=()=>{selected=null;draw();const a=document.createElement('a');a.download=currentPngFilename();a.href=canvas.toDataURL('image/png');a.click()};
 // Cloud bootstrap initializes the UI after authentication and shared data load.
-</script><script src="./supabase-app.js?v=30"></script></body></html>
+</script><script src="./supabase-app.js?v=31"></script></body></html>
