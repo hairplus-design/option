@@ -588,17 +588,17 @@
     } finally { button.disabled = false; }
   });
   $('downloadSelectedOptions').onclick = async () => {
-    const items = getSavedOptions().filter((item) => selectedOptionIds.has(optionId(item)) && (item.template || '스마트스토어') === activeTemplate);
-    if (!items.length) return showNotice('선택 항목 저장','저장할 옵션 이미지를 선택하세요.');
-    if (activeTemplate === '선물세트') return downloadSavedGiftSets(items);
-    for (let i = 0; i < items.length; i++) {
+    const entries = selectedOptionEntries();
+    if (!entries.length) return showNotice('선택 항목 저장','저장할 옵션 이미지를 선택하세요.');
+    if (activeTemplate === '선물세트') return downloadSavedGiftSets(entries.map(({ item }) => item));
+    for (const { item, filename } of entries) {
       try {
-        const response = await fetch(items[i].preview);
+        const response = await fetch(item.preview);
         if (!response.ok) throw new Error('이미지를 내려받지 못했습니다.');
         const url = URL.createObjectURL(await response.blob());
         const a = document.createElement('a');
         a.href = url;
-        a.download = `${items[i].name || 'option'}.png`;
+        a.download = filename;
         document.body.appendChild(a);
         a.click();
         a.remove();

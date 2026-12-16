@@ -35,7 +35,9 @@ textarea{resize:none}input[type=color]{height:38px;padding:3px}.upload{display:b
 .color-note{font-size:11px;color:#7b8492;margin-top:6px}.saved-options{background:#fff;border:1px solid #e6eaf0;border-radius:15px;padding:14px;box-shadow:0 4px 18px #24324a08;align-self:start}.saved-options h2{margin-bottom:10px}.saved-option{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #edf0f5;cursor:pointer;font-size:12px}.saved-option img{width:54px;height:70px;object-fit:contain;background:#f4f6f9;border:1px solid #e6eaf0;border-radius:4px}.saved-option span{flex:1;overflow-wrap:anywhere}.saved-option button{border:0;background:#fff0f0;color:#b33;border-radius:5px;padding:5px;cursor:pointer}.saved-option button.rename{background:#edf4ff;color:#24518b}
 .saved-toolbar{display:flex;gap:6px;margin:8px 0;flex-wrap:wrap}.saved-toolbar button,.folder-chip{border:1px solid #dfe4ec;background:#fff;color:#344054;border-radius:7px;padding:7px 9px;font-size:11px;cursor:pointer}.saved-toolbar button.primary{background:#263449;color:#fff;border-color:#263449}
 .folder-list{display:flex;gap:5px;flex-wrap:wrap;margin:8px 0 10px}.folder-chip.active{background:#eaf2ff;border-color:#9bbcf0;color:#24518b;font-weight:700}.folder-chip.drop-target{outline:2px dashed #78aaf1;background:#eef5ff}
-.saved-option{cursor:grab}.saved-option.dragging{opacity:.45}.saved-option.drop-target{background:#f2f6fc;outline:1px dashed #8aa9d2}.saved-option input[type=checkbox]{width:16px;height:16px;flex:0 0 16px;margin:0;cursor:pointer}.saved-option span{min-width:0}.folder-empty{padding:8px;border:1px dashed #cbd5e1;border-radius:8px;color:#8993a2;font-size:11px;text-align:center}
+.saved-option{cursor:grab}.saved-option.dragging{opacity:.45}.saved-option.drop-target{background:#f2f6fc;outline:1px dashed #8aa9d2}.saved-option input[type=checkbox]{width:16px;height:16px;flex:0 0 16px;margin:0;cursor:pointer}.saved-option span{min-width:0}
+.saved-option-number{display:block;margin-bottom:3px;font-size:11px;line-height:1.2;font-weight:600;color:#63748d;font-variant-numeric:tabular-nums}
+.folder-empty{padding:8px;border:1px dashed #cbd5e1;border-radius:8px;color:#8993a2;font-size:11px;text-align:center}
 @media(max-width:1250px){
  main{grid-template-columns:clamp(330px,31vw,380px) minmax(0,1fr) clamp(280px,29vw,380px);gap:10px;padding:12px 10px}
  .panel,.preview,.saved-options{padding:12px}
@@ -740,11 +742,28 @@ function renderOptionFolders(){
  const addChip=(id,label)=>{const b=document.createElement('button');b.type='button';b.className='folder-chip'+(activeOptionFolder===id?' active':'');b.textContent=label;b.onclick=()=>{activeOptionFolder=id;renderSavedOptions()};b.ondragover=e=>{e.preventDefault();e.dataTransfer.dropEffect='move';b.classList.add('drop-target')};b.ondragleave=()=>b.classList.remove('drop-target');b.ondrop=e=>{e.preventDefault();b.classList.remove('drop-target');let ids=[];try{ids=JSON.parse(e.dataTransfer.getData('application/x-option-studio-ids')||'[]')}catch(_){}if(!ids.length){const raw=e.dataTransfer.getData('text/plain');if(raw)ids=[raw]}if(!ids.length)return;const arr=getSavedOptions();const moving=arr.filter(x=>ids.includes(optionId(x))&&(x.template||'스마트스토어')===activeTemplate);moving.forEach(item=>item.folder=id==='__none__'?'':id);localStorage.setItem(savedOptionsKey,JSON.stringify(arr));moving.forEach(item=>selectedOptionIds.delete(optionId(item)));activeOptionFolder=id==='__all__'?'__all__':id;renderSavedOptions()};box.append(b)};
  addChip('__all__','전체');folders.forEach(f=>addChip(f,f));addChip('__none__','미분류');
 }
+// Number the full Smart Store list before folder and selection filters.
+function savedOptionEntries(){
+ let position=0;
+ return getSavedOptions().filter(item=>(item.template||'스마트스토어')===activeTemplate).map(item=>{
+  const number=activeTemplate==='스마트스토어'?String(++position).padStart(2,'0'):'';
+  const filename=(number?number+'_':'')+(item.name||'option')+'.png';
+  return {item,number,filename};
+ });
+}
+function selectedOptionEntries(){
+ return savedOptionEntries().filter(({item})=>selectedOptionIds.has(optionId(item)));
+}
+function currentPngFilename(){
+ if(activeTemplate==='스마트스토어'&&workspaceOptionName){
+  const entry=savedOptionEntries().find(({item})=>item.name===workspaceOptionName);
+  if(entry)return entry.filename;
+ }
+ return 'option-image.png';
+}
 function renderSavedOptions(){
  const box=$('savedOptionList');box.innerHTML='';renderOptionFolders();
- const all=getSavedOptions();
- all.forEach(item=>{
-  if((item.template||'스마트스토어')!==activeTemplate)return;
+ savedOptionEntries().forEach(({item,number})=>{
   if(activeOptionFolder==='__none__'&&item.folder)return;
   if(activeOptionFolder!=='__all__'&&activeOptionFolder!=='__none__'&&item.folder!==activeOptionFolder)return;
   const row=document.createElement('div');row.className='saved-option';row.draggable=true;
@@ -756,7 +775,14 @@ function renderSavedOptions(){
 
   const check=document.createElement('input');check.type='checkbox';check.checked=selectedOptionIds.has(optionId(item));check.setAttribute('aria-label',`${item.name} 선택`);check.onclick=e=>e.stopPropagation();check.onchange=()=>{if(check.checked)selectedOptionIds.add(optionId(item));else selectedOptionIds.delete(optionId(item));updateSelectAllLabel()};
   const img=document.createElement('img');img.src=item.preview;img.alt=item.name;
-  const label=document.createElement('span');label.textContent=item.name;
+  const label=document.createElement('span');
+  if(number){
+   const order=document.createElement('small');
+   order.className='saved-option-number';
+   order.textContent=number;
+   label.append(order);
+  }
+  label.append(item.name);
   const del=document.createElement('button');del.textContent='삭제';del.onclick=e=>{e.stopPropagation();openSavedOptionDialog('delete',item)};
   const rename=document.createElement('button');rename.type='button';rename.className='rename';rename.textContent='수정';rename.title='저장된 옵션 이름 수정';rename.onclick=e=>{e.stopPropagation();openSavedOptionDialog('rename',item)};
   const openOption=()=>loadSavedOption(item);
@@ -888,7 +914,16 @@ $('deleteOptionFolder').onclick=()=>{
  });
 };
 $('selectAllOptions').onclick=()=>{const visible=getSavedOptions().filter(item=>(item.template||'스마트스토어')===activeTemplate&&(activeOptionFolder==='__all__'||(activeOptionFolder==='__none__'?!item.folder:item.folder===activeOptionFolder)));const allSelected=visible.length>0&&visible.every(item=>selectedOptionIds.has(optionId(item)));visible.forEach(item=>allSelected?selectedOptionIds.delete(optionId(item)):selectedOptionIds.add(optionId(item)));renderSavedOptions()};
-$('downloadSelectedOptions').onclick=()=>{const arr=getSavedOptions().filter(item=>selectedOptionIds.has(optionId(item))&&(item.template||'스마트스토어')===activeTemplate);if(!arr.length){showNotice('선택 항목 저장','저장할 옵션 이미지를 선택하세요.');return}if(activeTemplate==='선물세트')return downloadSavedGiftSets(arr);arr.forEach((item,i)=>{const a=document.createElement('a');a.href=item.preview;a.download=`${item.name||'option'}.png`;document.body.appendChild(a);setTimeout(()=>{a.click();a.remove()},i*250)});};
+$('downloadSelectedOptions').onclick=()=>{
+ const entries=selectedOptionEntries();
+ if(!entries.length)return showNotice('선택 항목 저장','저장할 옵션 이미지를 선택하세요.');
+ if(activeTemplate==='선물세트')return downloadSavedGiftSets(entries.map(({item})=>item));
+ entries.forEach(({item,filename},i)=>{
+  const a=document.createElement('a');
+  a.href=item.preview;a.download=filename;document.body.appendChild(a);
+  setTimeout(()=>{a.click();a.remove()},i*250);
+ });
+};
 function captureOption(){const fields={};['name','normalLabel','normal','eventLabel','event','finalLabel','finalPrice','discount','templateName','themeColor','highlightColor','kashoraThemeColor','extraRowToggle','extraLabel','extraPrice','lowerBadge','smartGiftToggle','naverExclusiveToggle','smartGiftImageHeight','smartGiftImageBottom','giftMainColor','giftGradientColor','giftOptionNoToggle','giftMainColor','giftGradientColor','giftOptionNo','giftTitle','giftContents','giftDiscount','giftIcon','giftPriceToggle','giftNormalLabel','giftNormal','giftEventLabel','giftEvent','giftExtraToggle','giftExtraLabel','giftExtra'].forEach(id=>fields[id]=$(id).type==='checkbox'?$(id).checked:$(id).value);const savedPhotos=photos.map(im=>{const c=document.createElement('canvas');c.width=im.naturalWidth||im.width;c.height=im.naturalHeight||im.height;c.getContext('2d').drawImage(im,0,0);return {src:c.toDataURL('image/png'),storagePath:im._storagePath||'',name:im._name||im.name||'',targetHeight:im.targetHeight||400,gapAfter:im.gapAfter??DEFAULT_PHOTO_GAP,bottomMargin:im.bottomMargin??0}});return {template:activeTemplate,fields,cfg:JSON.parse(JSON.stringify(cfg)),smartGiftImagePath:window.optionStudioGiftPath||'',smartGiftImage:smartGiftImageData||(smartGiftImage?smartGiftImage.src:''),smartGiftImageName:$('smartGiftImageName').textContent,photos:savedPhotos,preview:canvas.toDataURL('image/png')}}
 async function loadSavedOption(item){if((item.template||'스마트스토어')!==activeTemplate)return;const loadToken=++photoLoadToken;try{const sourcePhotos=item.photos||[],paths=sourcePhotos.map(data=>data.storagePath||data.src),giftPath=item.smartGiftImagePath||item.smartGiftImage||'',signed=await window.optionStudioSignAssets([...paths,giftPath]);if(loadToken!==photoLoadToken)return;item={...item,photos:sourcePhotos.map((data,index)=>({...data,src:signed.get(paths[index])||paths[index]})),smartGiftImage:signed.get(giftPath)||giftPath};}catch(error){showNotice('이미지 불러오기 실패',String(error.message||error));return;}
  workspaceOptionName=item.name;
@@ -1025,6 +1060,6 @@ function point(e){const r=canvas.getBoundingClientRect();return{x:(e.clientX-r.l
 canvas.addEventListener('pointerdown',e=>{const q=point(e);let key=null;if(Math.abs(q.x-cfg.photoPos.x)<150&&Math.abs(q.y-cfg.photoPos.y)<130)key='photos';if(key){selected=key;drag={key,dx:q.x-(key==='photos'?cfg.photoPos.x:cfg.titlePos.x),dy:q.y-(key==='photos'?cfg.photoPos.y:cfg.titlePos.y)};canvas.setPointerCapture(e.pointerId);draw()}});
 canvas.addEventListener('pointermove',e=>{if(!drag)return;const q=point(e),pos=drag.key==='photos'?'photoPos':'titlePos';cfg[pos]={x:q.x-drag.dx,y:q.y-drag.dy};draw()});
 canvas.addEventListener('pointerup',()=>drag=null);canvas.addEventListener('pointercancel',()=>drag=null);
-$('download').onclick=()=>{selected=null;draw();const a=document.createElement('a');a.download='option-image.png';a.href=canvas.toDataURL('image/png');a.click()};
+$('download').onclick=()=>{selected=null;draw();const a=document.createElement('a');a.download=currentPngFilename();a.href=canvas.toDataURL('image/png');a.click()};
 // Cloud bootstrap initializes the UI after authentication and shared data load.
-</script><script src="./supabase-app.js?v=28"></script></body></html>
+</script><script src="./supabase-app.js?v=29"></script></body></html>
