@@ -167,10 +167,23 @@
     };
   }
 
+  setupUploadGuide(async () => {
+    const { data, error } = await sb.from(TEMPLATES).select('config')
+      .eq('template_key', '스마트스토어').eq('name', uploadGuideKey).maybeSingle();
+    if (error) throw error;
+    return data?.config?.nodes ?? [];
+  }, async (nodes) => {
+    const { error } = await sb.from(TEMPLATES).upsert({
+      template_key: '스마트스토어', name: uploadGuideKey, config: { nodes },
+      updated_by: (await sb.auth.getUser()).data.user?.id
+    }, { onConflict: 'template_key,name' });
+    if (error) throw error;
+  });
+
   async function writeTemplatesCache(raw) {
     const obj = json(raw, {});
     for (const [name, config] of Object.entries(obj)) {
-      if (name.startsWith(orderPrefix) || name.startsWith(folderPrefix)) continue;
+      if (name === uploadGuideKey || name.startsWith(orderPrefix) || name.startsWith(folderPrefix)) continue;
       // The original site keeps saved color/layout presets in one shared list.
       const { error } = await sb.from(TEMPLATES).upsert({
         template_key: '스마트스토어', name, config,
@@ -475,6 +488,7 @@
       folderParentsByTemplate.clear();
       orderRecords.clear();
       for (const row of t.data) {
+        if (row.name === uploadGuideKey) continue;
         if (row.name.startsWith(folderPrefix)) {
           const template = row.name.slice(folderPrefix.length);
           const names = new Set(f.data.filter(folder => folder.template_key === template).map(folder => folder.name));

@@ -25,7 +25,7 @@ textarea{resize:none}input[type=color]{height:38px;padding:3px}.upload{display:b
 .actions{display:flex;gap:8px;margin-top:14px}.actions button{flex:1;min-width:0;white-space:nowrap;border:0;border-radius:8px;padding:11px 6px;background:#263449;color:#fff;font-size:12px;font-weight:800;cursor:pointer}.actions .light{background:#edf1f7;color:#344054}
 .hide{display:none!important}.pane.hide{display:none}.hint{font-size:11px;line-height:1.6;color:#8993a2;margin-top:11px}
 .photo-list{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin-top:8px}
-.photo-item{min-width:0;display:flex;align-items:center;gap:8px;border:1px solid #e6eaf0;border-radius:8px;padding:6px;font-size:11px}.photo-item img{width:40px;height:40px;object-fit:contain;background:#f4f6f9;border-radius:5px}.photo-item span{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.photo-item img,.photo-item button{flex:none}.photo-item button{white-space:nowrap;border:0;border-radius:5px;background:#fff0f0;color:#b33;padding:6px;cursor:pointer}.photo-item button.clone,.photo-item button.replace{background:#eef5ff;color:#24518b}.gift-option-row{display:flex;align-items:center;gap:12px}.gift-option-row>label{flex:1;margin:0}.photo-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:6px}.photo-controls label,.photo-controls input{min-width:0}.photo-controls label{font-size:10px;color:#68758a}.photo-controls input{padding:5px;font-size:11px}.field .photo-offset{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}.photo-offset input{width:84px}.photo-offset small{display:block;font-weight:400;margin-top:3px}
+.photo-item{min-width:0;display:flex;align-items:center;gap:8px;border:1px solid #e6eaf0;border-radius:8px;padding:6px;font-size:11px}.photo-item img{width:40px;height:40px;object-fit:contain;background:#f4f6f9;border-radius:5px}.photo-item span{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.photo-item img,.photo-item button{flex:none}.photo-item button{white-space:nowrap;border:0;border-radius:5px;background:#fff0f0;color:#b33;padding:6px;cursor:pointer}.photo-item button.clone,.photo-item button.replace{background:#eef5ff;color:#24518b}.gift-option-row{display:flex;align-items:center;gap:12px}.gift-option-row>label{flex:1;margin:0}.photo-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:6px}.photo-controls label,.photo-controls input{min-width:0}.photo-controls label{font-size:10px;color:#68758a}.photo-controls input{padding:5px;font-size:11px}.field .photo-offset{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}.photo-offset input{width:84px}
 .align-controls{display:flex;gap:6px;margin:0 0 8px}.align-controls button{flex:1;border:1px solid #dfe4ec;border-radius:7px;padding:8px;background:#fff;color:#344054;font-size:12px;cursor:pointer}.align-controls button.active{background:#263449;color:#fff;border-color:#263449}
 .preview{display:flex;flex-direction:column;align-items:center}.previewhead{width:100%;font-size:13px;font-weight:700;margin-bottom:12px}.previewhead small{float:right;color:#8993a2;font-size:10px;font-weight:400}
 .preview-stage{flex:1;min-height:0;width:100%;container-type:size;display:grid;place-items:center}
@@ -65,6 +65,16 @@ textarea{resize:none}input[type=color]{height:38px;padding:3px}.upload{display:b
  body.cloud-ready #cloudUser{max-width:34vw}
  .actions button{font-size:11px;padding-inline:2px}
 }
+#openUploadGuide{flex:none;white-space:nowrap}
+#uploadGuideDialog{width:min(600px,92vw);max-height:90dvh;overflow:auto}
+.guide-tools{display:flex;align-items:center;gap:10px;margin:14px 0 8px;font-size:12px;color:#536175}
+#uploadGuideBold{border:1px solid #ced6e2;border-radius:6px;width:32px;height:30px;background:white;color:#263449;font:bold 16px Arial;cursor:pointer}
+#uploadGuideBold[aria-pressed=true]{color:#fff;background:#263449}
+#uploadGuideEditor{height:clamp(140px,38vh,380px);overflow:auto;padding:14px;border:1px solid #d5deeb;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.7;font-weight:400}
+#uploadGuideEditor:focus{outline:2px solid #9bbcf0}
+#uploadGuideEditor:empty::before{content:"주의사항을 입력하세요.";color:#8591a3;pointer-events:none}
+#uploadGuideEditor b,#uploadGuideEditor strong{font-weight:700}
+#uploadGuideStatus:not(:empty){font-size:12px;color:#536175;margin-top:8px}
 dialog.cloud-password-card{border:0;color:#263449;width:min(420px,92vw);margin:auto}
 dialog.cloud-password-card::backdrop{background:#15223866}
 .theme-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
@@ -90,7 +100,20 @@ dialog.cloud-password-card::backdrop{background:#15223866}
 .cloud-password-card{width:min(100%,420px);background:#fff;border-radius:15px;padding:24px;box-shadow:0 12px 40px #24324a30}.cloud-password-card h2{font-size:18px;margin:0 0 8px}.cloud-password-card p{font-size:12px;line-height:1.6;color:#68758a;margin:0 0 16px}.cloud-password-card label{display:block;font-size:12px;font-weight:700;margin:12px 0 6px}.cloud-password-card input{width:100%;padding:11px;border:1px solid #dfe4ec;border-radius:8px;font:inherit}.cloud-password-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}.cloud-password-actions button{border:0;border-radius:8px;background:#263449;color:white;padding:10px 13px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}.cloud-password-actions button.secondary{background:#eef1f5;color:#263449}#cloudPasswordStatus{min-height:18px;font-size:11px;color:#b42318;margin-top:8px}#cloudLogin[hidden],#cloudTopbar[hidden]{display:none!important}#cloudLogin{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;background:#f4f6fa;padding:20px}#cloudLogin .cloud-card{width:min(100%,390px);background:#fff;border:1px solid #e6eaf0;border-radius:15px;padding:24px;box-shadow:0 12px 40px #24324a18}#cloudLogin h1{font-size:19px;margin:0 0 8px}#cloudLogin p{font-size:12px;line-height:1.6;color:#68758a;margin:0 0 18px}#cloudLogin label{display:block;font-size:12px;font-weight:700;margin:12px 0 6px}#cloudLogin input{width:100%;padding:11px;border:1px solid #dfe4ec;border-radius:8px;font:inherit}#cloudLogin button,#cloudTopbar button{border:0;border-radius:8px;background:#263449;color:#fff;padding:10px 13px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}#cloudLogin button{width:100%;margin-top:15px}#cloudLogin button:disabled{opacity:.6;cursor:wait}#cloudLoginStatus{min-height:18px;font-size:11px;margin-top:10px}#cloudTopbar{min-height:42px;display:flex;align-items:center;justify-content:flex-end;gap:10px;padding:6px 18px;background:#263449;color:white;font-size:11px}#cloudSyncStatus{margin-right:auto;color:#d5deeb}#cloudUser{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#cloudTopbar button{background:#fff;color:#263449;padding:7px 10px}body:not(.cloud-ready) main{display:none!important}body.cloud-ready main{display:grid!important}</style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script></head>
 <body><div id="cloudLogin"><form id="cloudLoginForm" class="cloud-card"><h1>옵션 이미지 생성기</h1><label for="cloudEmail">이메일</label><input id="cloudEmail" type="email" autocomplete="username" required><label for="cloudPassword">비밀번호</label><input id="cloudPassword" type="password" autocomplete="current-password" required><button id="cloudLoginButton" type="submit">로그인</button>
 <div id="cloudLoginStatus" role="status" aria-live="polite"></div>
-<button id="cloudRequestLink" type="button">비밀번호 설정 메일 받기</button></form></div><div id="cloudTopbar" hidden><span id="cloudSyncStatus" role="status"></span><button type="button" id="retryCloudSave" hidden>다시 저장</button><span id="cloudUser"></span><button id="cloudSetPassword" type="button">비밀번호 설정</button><button id="cloudLogout" type="button">로그아웃</button></div>
+<button id="cloudRequestLink" type="button">비밀번호 설정 메일 받기</button></form></div><div id="cloudTopbar" hidden><button type="button" id="openUploadGuide">이미지 업로드시 주의사항</button><span id="cloudSyncStatus" role="status"></span><button type="button" id="retryCloudSave" hidden>다시 저장</button><span id="cloudUser"></span><button id="cloudSetPassword" type="button">비밀번호 설정</button><button id="cloudLogout" type="button">로그아웃</button></div>
+<dialog id="uploadGuideDialog" class="cloud-password-card" aria-labelledby="uploadGuideTitle">
+ <h2 id="uploadGuideTitle">이미지 업로드시 주의사항</h2>
+ <div class="guide-tools">
+  <button type="button" id="uploadGuideBold" aria-label="굵게" aria-pressed="false" title="굵게 (Ctrl+B)">B</button>
+  <span>저장하면 모든 사용자가 볼 수 있습니다.</span>
+ </div>
+ <div id="uploadGuideEditor" role="textbox" aria-label="이미지 업로드 주의사항 내용" aria-multiline="true" contenteditable="true" lang="ko"></div>
+ <div id="uploadGuideStatus" role="status"></div>
+ <div class="cloud-password-actions">
+  <button type="button" id="uploadGuideClose" class="secondary">닫기</button>
+  <button type="button" id="uploadGuideSave">저장</button>
+ </div>
+</dialog>
 <dialog id="giftBatchDialog" class="cloud-password-card" aria-labelledby="giftBatchHeading">
  <h2 id="giftBatchHeading">증정품 일괄 적용</h2>
  <div id="giftBatchSummary"><img id="giftBatchThumb" alt="증정품"><strong id="giftBatchName"></strong></div>
@@ -178,7 +201,7 @@ dialog.cloud-password-card::backdrop{background:#15223866}
   </div>
   </div>
   <div class="field"><label>이미지 업로드</label><div class="align-controls"><button type="button" id="photoCenter" class="active">가운데 정렬</button><button type="button" id="photoLeft">증정품 정렬</button></div>
-  <label class="photo-offset"><span>이미지 전체 좌측 여백 (px)<small>음수는 왼쪽, 양수는 오른쪽</small></span><input id="photoOffset" type="number" step="1" value="0"></label>
+  <label class="photo-offset"><span>좌측 여백(px)</span><input id="photoOffset" type="number" step="1" value="0"></label>
   <label class="upload">＋ 이미지 선택<input id="photos" type="file" accept="image/*" multiple></label><div id="photoList" class="photo-list"></div></div>
   <div class="actions"><button id="download">PNG 다운로드</button><button id="saveOption" class="light">옵션 저장</button><button class="light" id="clearPhotos">초기화</button></div>
  </div>
@@ -199,7 +222,7 @@ dialog.cloud-password-card::backdrop{background:#15223866}
    <div class="price-input-row"><div class="field"><label>알림받기 타이틀</label><input id="giftExtraLabel" value="알림받기"></div><div class="field"><label>알림받기 금액 (원)</label><input id="giftExtra" type="number" value="33900"></div></div>
   </div>
   <div class="field"><label>이미지 업로드</label><div class="align-controls"><button type="button" id="photoCenterGift" class="active">가운데 정렬</button><button type="button" id="photoLeftGift">좌측 정렬</button></div>
-  <label class="photo-offset"><span>이미지 전체 좌측 여백 (px)<small>음수는 왼쪽, 양수는 오른쪽</small></span><input id="giftPhotoOffset" type="number" step="1" value="0"></label>
+  <label class="photo-offset"><span>좌측 여백(px)</span><input id="giftPhotoOffset" type="number" step="1" value="0"></label>
   <label class="upload">＋ 이미지 선택<input id="giftPhotos" type="file" accept="image/*" multiple></label><div id="giftPhotoList" class="photo-list"></div></div>
   <p style="font-size:12px;color:#54647a;margin:8px 0">PNG 4개를 다운로드합니다. 4번 파일에는 알림받기 금액이 표시됩니다.</p>
   <div class="actions"><button id="giftDownload" title="옵션번호와 가격 표시 조합별로 PNG 4개 다운로드">PNG 다운로드</button><button id="giftSaveOption" class="light">옵션 저장</button><button class="light" id="giftClearPhotos">초기화</button></div>
@@ -727,6 +750,80 @@ function restoreWorkspace(name){
 document.querySelectorAll('#templateTabs button').forEach(b=>b.addEventListener('click',()=>{persistWorkspace();restoreWorkspace(b.dataset.template);$('tabProduct').click()}));
 ['name','normalLabel','normal','eventLabel','event','finalLabel','finalPrice','discount','templateName','themeColor','highlightColor','kashoraThemeColor','extraLabel','extraPrice','giftMainColor','giftGradientColor','giftTitle','giftContents','giftDiscount','giftNormalLabel','giftNormal','giftEventLabel','giftEvent','giftExtraLabel','giftExtra'].forEach(id=>$(id).addEventListener('input',persistWorkspace));
 function refreshSaved(){const s=JSON.parse(localStorage.getItem('optionStudioFixedTemplates')||'{}');$('savedTemplates').innerHTML='<option value="">선택하세요</option>'+Object.keys(s).map(k=>`<option>${k}</option>`).join('')}
+const uploadGuideKey='__optionStudioUploadGuide_v1__';
+function setupUploadGuide(load,save){
+ const dialog=$('uploadGuideDialog'),editor=$('uploadGuideEditor');
+ const bold=$('uploadGuideBold'),submit=$('uploadGuideSave'),status=$('uploadGuideStatus');
+ let revision=0;
+ // Only text, paragraph boundaries and bold formatting are shared.
+ function readNodes(parent){
+  return Array.from(parent.childNodes,node=>{
+   if(node.nodeType===Node.TEXT_NODE)return node.data;
+   if(node.nodeName==='BR')return {kind:'br'};
+   const children=readNodes(node);
+   if(node.nodeName==='DIV'||node.nodeName==='P')return {kind:'div',children};
+   const heavy=['B','STRONG'].includes(node.nodeName)||node.style?.fontWeight==='bold'||Number(node.style?.fontWeight)>=600;
+   return {kind:heavy?'b':'span',children};
+  });
+ }
+ function makeNode(value){
+  if(typeof value==='string')return document.createTextNode(value);
+  if(!['b','span','div','br'].includes(value?.kind))throw Error('Invalid guide');
+  const el=document.createElement(value.kind);
+  if(value.kind!=='br')el.append(...value.children.map(makeNode));
+  return el;
+ }
+ function busy(flag,message){
+  editor.contentEditable=String(!flag);
+  submit.disabled=bold.disabled=flag;
+  status.textContent=message;
+ }
+ $('openUploadGuide').onclick=async()=>{
+  const request=++revision;
+  editor.replaceChildren();
+  busy(true,'불러오는 중…');
+  dialog.showModal();
+  try{
+   const nodes=await load();
+   if(request!==revision||!dialog.open)return;
+   editor.replaceChildren(...nodes.map(makeNode));
+   busy(false,'');
+   editor.focus();
+  }catch(error){
+   if(request===revision)busy(true,'안내문을 불러오지 못했습니다. 창을 닫고 다시 시도해 주세요.');
+  }
+ };
+ $('uploadGuideClose').onclick=()=>dialog.close();
+ dialog.addEventListener('close',()=>{revision++});
+ editor.addEventListener('paste',event=>{
+  event.preventDefault();
+  document.execCommand('insertText',false,event.clipboardData.getData('text/plain'));
+ });
+ editor.addEventListener('drop',event=>event.preventDefault());
+ function syncBold(){
+  bold.setAttribute('aria-pressed',String(document.queryCommandState('bold')));
+ }
+ document.addEventListener('selectionchange',()=>{
+  if(dialog.open&&document.activeElement===editor)syncBold();
+ });
+ bold.onmousedown=event=>event.preventDefault();
+ bold.onclick=()=>{
+  editor.focus();
+  document.execCommand('bold');
+  syncBold();
+ };
+ submit.onclick=async()=>{
+  const request=revision;
+  const nodes=editor.textContent.trim()?readNodes(editor):[];
+  busy(true,'저장 중…');
+  try{
+   await save(nodes);
+   if(request===revision)dialog.close();
+  }catch(error){
+   if(request===revision)busy(false,'저장하지 못했습니다. 다시 시도해 주세요.');
+  }
+ };
+}
 function showAppDialog({title,message='',subject='',action='확인',input=false,danger=false,onAccept}){
  const dialog=$('appDialog'),field=$('folderNameInput'),error=$('appDialogError');
  $('appHeading').textContent=title;
@@ -764,7 +861,7 @@ function showNotice(title,message,subject=''){
 }
 $('saveTemplate').onclick=()=>{
  const name=$('templateName').value||'기본 고정 템플릿';
- if(name.startsWith('__optionStudioOrder_v1__')||name.startsWith('__optionStudioFolders_v1__'))return showNotice('템플릿 저장','다른 템플릿 이름을 입력해 주세요.');
+ if(name===uploadGuideKey||name.startsWith('__optionStudioOrder_v1__')||name.startsWith('__optionStudioFolders_v1__'))return showNotice('템플릿 저장','다른 템플릿 이름을 입력해 주세요.');
  try{
   const templates=JSON.parse(localStorage.getItem('optionStudioFixedTemplates')||'{}');
   templates[name]=snapshot();
@@ -1309,4 +1406,4 @@ canvas.addEventListener('pointermove',e=>{if(!drag)return;const q=point(e),pos=d
 canvas.addEventListener('pointerup',()=>drag=null);canvas.addEventListener('pointercancel',()=>drag=null);
 $('download').onclick=()=>{selected=null;draw();const a=document.createElement('a');a.download=currentPngFilename();a.href=canvas.toDataURL('image/png');a.click()};
 // Cloud bootstrap initializes the UI after authentication and shared data load.
-</script><script src="./supabase-app.js?v=32"></script></body></html>
+</script><script src="./supabase-app.js?v=33"></script></body></html>
