@@ -325,21 +325,28 @@ function renderProduct(canvas,activeTemplate,cfg,photos,smartGiftImage,selected,
  const lineHeight=37; // 기존 32px에서 행간을 5px 늘림
  const firstBaseline=lastBaseline-(lines.length-1)*lineHeight;
  const photoBottom=priceTop-137;
- if(n){
-  // Use each image's actual rendered width; spacing is the literal gapAfter value.
-  // Center the whole row between the content edge and the gift panel.
-  if(photos.every(im=>im.complete)){
+ if(n&&photos.every(im=>im.complete)){
   const ready=photos.filter(im=>im.naturalWidth>0&&im.naturalHeight>0);
-  const items=ready.map(im=>{const targetH=Math.max(20,Number(im.targetHeight)||400);const scale=targetH/im.height;return {im,w:im.width*scale,h:im.height*scale}});
-  const gaps=ready.slice(0,-1).reduce((sum,im)=>sum+(Number(im.gapAfter)||0),0);
-  const total=items.reduce((sum,item)=>sum+item.w,0)+gaps;
-  let cursor=p.x-total/2;
+  let x=0,left=0,right=0;
+  const items=ready.map((im,index)=>{
+   const h=Math.max(20,Number(im.targetHeight)||400);
+   const w=im.width*(h/im.height);
+   const item={im,x,w,h};
+   left=Math.min(left,x);
+   right=Math.max(right,x+w);
+   x+=w;
+   if(index<ready.length-1)x+=Number(im.gapAfter)||0;
+   return item;
+  });
+  // With negative gaps the last photo can end inside an earlier photo.
+  let origin=p.x-(smartstoreOffset?(left+right)/2:x/2);
   if(cfg.photoAlign==='left'){
-   cursor=smartstoreOffset ? (FIX.contentX+giftX-total)/2 : FIX.contentX+20;
+   origin=smartstoreOffset?(FIX.contentX+giftX-x)/2:FIX.contentX+20;
   }
-  cursor+=cfg.photoOffset;
-  items.forEach(({im,w,h})=>{ctx.drawImage(im,cursor,photoBottom-h-Math.max(0,Number(im.bottomMargin)||0),w,h);cursor+=w+(Number(im.gapAfter)||0)});
-  }
+  origin+=Number(cfg.photoOffset)||0;
+  items.forEach(({im,x,w,h})=>{
+   ctx.drawImage(im,origin+x,photoBottom-h-Math.max(0,Number(im.bottomMargin)||0),w,h);
+  });
  }
  // Repaint badge above the photo layer so it always stays in front
  ctx.beginPath();ctx.arc(bx,by,FIX.badge/2,0,Math.PI*2);ctx.fillStyle=productTheme;ctx.fill();
@@ -533,10 +540,18 @@ for(const id of ['photoOffset','giftPhotoOffset']){
  });
  input.addEventListener('blur',()=>{input.value=cfg.photoOffset});
 }
-function setPhotoAlign(mode,resetCenter=false){cfg.photoAlign=mode;
+function setPhotoAlign(mode,resetCenter=false){
+ cfg.photoAlign=mode;
+ if(mode==='center'&&resetCenter){
+  cfg.photoPos.x=FIX.contentX+FIX.contentW/2;
+  if(activeTemplate==='스마트스토어')cfg.photoOffset=0;
+ }
  photoOffsetInput().value=cfg.photoOffset;
  $('photoLeft').textContent=activeTemplate==='스마트스토어'?'증정품 정렬':'좌측 정렬';
- if(mode==='center'&&resetCenter)cfg.photoPos.x=FIX.contentX+FIX.contentW/2;$('photoCenter').classList.toggle('active',mode==='center');$('photoLeft').classList.toggle('active',mode==='left');draw();persistWorkspace()}
+ $('photoCenter').classList.toggle('active',mode==='center');
+ $('photoLeft').classList.toggle('active',mode==='left');
+ draw();persistWorkspace();
+}
 $('photoCenter').onclick=()=>setPhotoAlign('center',true);$('photoLeft').onclick=()=>setPhotoAlign('left');
 ['name','normal','event','finalPrice','discount','normalLabel','eventLabel','finalLabel','extraLabel','extraPrice'].forEach(id=>$(id).addEventListener('input',draw));
 $('extraRowToggle').addEventListener('change',()=>{$('extraRowInputs').classList.toggle('hide',!$('extraRowToggle').checked);draw();persistWorkspace()});
