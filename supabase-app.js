@@ -47,7 +47,7 @@
     $('cloudPasswordForm').reset();
     $('cloudPasswordStatus').textContent = '';
     $('cloudPasswordHint').textContent = message || '사이트에서 사용할 비밀번호를 설정하거나 변경하세요.';
-    $('cloudPasswordModal').hidden = false;
+    $('cloudPasswordModal').showModal();
     $('cloudNewPassword').focus();
   };
 
@@ -583,9 +583,11 @@
     location.reload();
   });
   $('cloudSetPassword').addEventListener('click', () => openPasswordSetup());
-  $('cloudPasswordLater').addEventListener('click', () => {
+  const passwordDialog = $('cloudPasswordModal');
+  $('cloudPasswordLater').addEventListener('click', () => passwordDialog.close());
+  passwordDialog.addEventListener('close', () => {
+    $('cloudPasswordForm').reset();
     rememberSetup(null);
-    $('cloudPasswordModal').hidden = true;
     history.replaceState(null, '', window.location.pathname);
   });
   $('cloudPasswordForm').addEventListener('submit', async (event) => {
@@ -610,7 +612,7 @@
       status.style.color = '#237a4b';
       status.textContent = '비밀번호를 설정했습니다. 다음부터 이메일과 비밀번호로 로그인하면 됩니다.';
       history.replaceState(null, '', window.location.pathname);
-      setTimeout(() => { $('cloudPasswordModal').hidden = true; }, 900);
+      setTimeout(() => { $('cloudPasswordModal').close(); }, 900);
     } catch (error) {
       status.style.color = '#b42318';
       status.textContent = '비밀번호를 설정하지 못했습니다: ' + (error.message || error);
