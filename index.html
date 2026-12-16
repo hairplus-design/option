@@ -191,7 +191,8 @@ dialog.cloud-password-card::backdrop{background:#15223866}
   <div class="field"><label>이미지 업로드</label><div class="align-controls"><button type="button" id="photoCenterGift" class="active">가운데 정렬</button><button type="button" id="photoLeftGift">좌측 정렬</button></div>
   <label class="photo-offset"><span>이미지 전체 좌측 여백 (px)<small>음수는 왼쪽, 양수는 오른쪽</small></span><input id="giftPhotoOffset" type="number" step="1" value="0"></label>
   <label class="upload">＋ 이미지 선택<input id="giftPhotos" type="file" accept="image/*" multiple></label><div id="giftPhotoList" class="photo-list"></div></div>
-  <div class="actions"><button id="giftDownload">PNG 다운로드</button><button id="giftSaveOption" class="light">옵션 저장</button><button class="light" id="giftClearPhotos">초기화</button></div>
+  <p style="font-size:12px;color:#54647a;margin:8px 0">PNG 4개를 다운로드합니다. 4번 파일의 추가 가격은 ‘가격 추가’를 켜서 확인하세요.</p>
+  <div class="actions"><button id="giftDownload" title="옵션번호와 가격 표시 조합별로 PNG 4개 다운로드">PNG 다운로드</button><button id="giftSaveOption" class="light">옵션 저장</button><button class="light" id="giftClearPhotos">초기화</button></div>
  </div>
  <div id="templatePane" class="pane hide">
   <h2>템플릿 설정</h2>
@@ -397,31 +398,41 @@ function renderProduct(canvas,activeTemplate,cfg,photos,smartGiftImage,selected,
  if(selected==='photos'){const q=cfg.photoPos;ctx.save();ctx.strokeStyle='#287de0';ctx.lineWidth=1;ctx.setLineDash([4,3]);ctx.strokeRect(q.x-75,q.y-45,150,90);ctx.restore()}
 }
 function drawGift(){
- W=860;H=600;if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H;}
+ W=860;H=600;
+ renderGift(canvas,{
+  showNo:$('giftOptionNoToggle').checked,
+  showPrice:$('giftPriceToggle').checked,
+  extraOn:$('giftExtraToggle').checked
+ },selected);
+}
+function renderGift(canvas,{showNo,showPrice,extraOn},selected=null){
+ const ctx=canvas.getContext('2d');
+ const roundedGift=(...args)=>rounded(...args,ctx);
+ const W=860,H=600;if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H;}
  const main=cfg.giftTheme||'#4e76cd',gx=40,gy=30,gw=780,gh=540,ix=gx,iy=gy,iw=400,ih=540,tx=ix+iw;
  ctx.clearRect(0,0,W,H);ctx.fillStyle='#f9f9f9';ctx.fillRect(0,0,W,H);
- ctx.save();ctx.shadowColor='rgba(25,35,55,.07)';ctx.shadowBlur=18;ctx.shadowOffsetY=3;rounded(gx,gy,gw,gh,15,'#fff');ctx.restore();
+ ctx.save();ctx.shadowColor='rgba(25,35,55,.07)';ctx.shadowBlur=18;ctx.shadowOffsetY=3;roundedGift(gx,gy,gw,gh,15,'#fff');ctx.restore();
  ctx.save();ctx.beginPath();ctx.roundRect(ix,iy,iw,ih,[15,0,0,15]);ctx.clip();
  const grad=ctx.createLinearGradient(ix,iy,ix,iy+ih);grad.addColorStop(0,cfg.giftGradient||'#ececf8');grad.addColorStop(.55,'#fff');grad.addColorStop(1,'#fff');ctx.fillStyle=grad;ctx.fillRect(ix,iy,iw,ih);ctx.restore();
  // Product images are rendered before badges so badges remain in front.
  if(photos.length&&photos.every(im=>im.complete)){const ready=photos.filter(im=>im.naturalWidth>0&&im.naturalHeight>0);const items=ready.map(im=>{const h=Math.max(20,Number(im.targetHeight)||400),sc=h/im.height;return {im,w:im.width*sc,h}});const gaps=ready.slice(0,-1).reduce((a,im)=>a+(Number(im.gapAfter)||0),0);const total=items.reduce((a,it)=>a+it.w,0)+gaps;let x=cfg.photoAlign==='left'?ix+20:ix+iw/2-total/2;x+=cfg.photoOffset;items.forEach(it=>{const bottomMargin=Math.max(0,Number(it.im.bottomMargin)||0);ctx.drawImage(it.im,x,iy+ih-35-it.h-bottomMargin,it.w,it.h);x+=it.w+(Number(it.im.gapAfter)||0)});}
  // Discount badge
  const bx=ix,by=iy,bw=115,bh=54;ctx.save();ctx.beginPath();ctx.roundRect(bx,by,bw,bh,[15,0,15,0]);ctx.fillStyle=main;ctx.fill();ctx.restore();
- const d=Math.max(0,Math.min(100,Number($('giftDiscount').value)||0));ctx.fillStyle='#fff';ctx.textAlign='left';ctx.textBaseline='alphabetic';ctx.font='300 43px Montserrat, sans-serif';const ns=String(d),nw=ctx.measureText(ns).width;ctx.font='300 26px Montserrat, sans-serif';const pw=ctx.measureText('%').width,discountX=bx+(bw-nw-pw)/2;ctx.font='300 43px Montserrat, sans-serif';ctx.fillText(ns,discountX,by+42);ctx.font='300 26px Montserrat, sans-serif';ctx.fillText('%',discountX+nw,by+41);
+ const d=Math.max(0,Math.min(100,giftDiscountFor(extraOn)));ctx.fillStyle='#fff';ctx.textAlign='left';ctx.textBaseline='alphabetic';ctx.font='300 43px Montserrat, sans-serif';const ns=String(d),nw=ctx.measureText(ns).width;ctx.font='300 26px Montserrat, sans-serif';const pw=ctx.measureText('%').width,discountX=bx+(bw-nw-pw)/2;ctx.font='300 43px Montserrat, sans-serif';ctx.fillText(ns,discountX,by+42);ctx.font='300 26px Montserrat, sans-serif';ctx.fillText('%',discountX+nw,by+41);
  // Gift icon badge at 25px inset from top/right of image area
  const cx=ix+iw-25-67,cy=iy+25+67;const badge=giftBadgeImages[$('giftIcon').value]||giftBadgeImages.box;
  if(badge.complete&&badge.naturalWidth)ctx.drawImage(badge,cx-badge.naturalWidth/2,cy-badge.naturalHeight/2);
  // Text area
  const left=tx+25;ctx.textAlign='left';ctx.fillStyle='#6e6e6e';ctx.font='700 23px "NanumBarunGothic",sans-serif';
- const showNo=$('giftOptionNoToggle').checked; if(showNo)ctx.fillText('Option '+String(Math.max(0,Number($('giftOptionNo').value)||0)).padStart(2,'0'),left,iy+53);
+ if(showNo)ctx.fillText('Option '+String(Math.max(0,Number($('giftOptionNo').value)||0)).padStart(2,'0'),left,iy+53);
  const titleY=iy+(showNo?98:46);ctx.fillStyle='#141414';ctx.font='700 30px "NanumBarunGothic",sans-serif';const titleLines=($('giftTitle').value||'').split('\n').slice(0,3);titleLines.forEach((t,i)=>ctx.fillText(t,left,titleY+i*45,330));
  let cyText=titleY+titleLines.length*45+10;ctx.fillStyle='#949494';ctx.font='400 19px "NanumBarunGothic",sans-serif';const contents=($('giftContents').value||'').split('\n').slice(0,6);contents.forEach((t,i)=>ctx.fillText(t,left,cyText+i*29,330));cyText+=(Math.max(0,contents.length-1))*29+29;
  ctx.font='700 19px "NanumBarunGothic",sans-serif';ctx.fillText($('giftIcon').value==='bag'?'[증정] 쇼핑백':'[증정] 선물상자',left,cyText,330);
  // Price block aligned to bottom. Rows move upward evenly when extra price is enabled.
- if($('giftPriceToggle').checked){
-  const normal=Number($('giftNormal').value)||0,event=Number($('giftEvent').value)||0,extraOn=$('giftExtraToggle').checked;
+ if(showPrice){
+  const normal=Number($('giftNormal').value)||0,event=Number($('giftEvent').value)||0;
   const rows=extraOn?3:2,baseY=iy+ih-35,rowGap=48,startY=baseY-(rows-1)*rowGap;
-  function priceRow(y,label,value,kind,bw=108,priceOffset=0){const isEvent=kind==='event',bh=38,by=y-30,valueX=left+bw+14,valueY=y+priceOffset;rounded(left,by,bw,bh,20,isEvent?main:'#949494');ctx.textAlign='center';ctx.fillStyle=isEvent?'#fff':'#fff';ctx.font='400 24px "NanumBarunGothic",sans-serif';ctx.fillText(label,left+bw/2,by+27);ctx.textAlign='left';ctx.fillStyle=isEvent?main:'#999';ctx.font=(isEvent?'400 40px Montserrat,sans-serif':'300 26px Montserrat,sans-serif');const val=(Number(value)||0).toLocaleString('ko-KR');ctx.fillText(val,valueX,valueY,235);if(!isEvent){const w=ctx.measureText(val).width;ctx.strokeStyle='#999';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(valueX,valueY-8);ctx.lineTo(valueX+w,valueY-8);ctx.stroke();}}
+  function priceRow(y,label,value,kind,bw=108,priceOffset=0){const isEvent=kind==='event',bh=38,by=y-30,valueX=left+bw+14,valueY=y+priceOffset;roundedGift(left,by,bw,bh,20,isEvent?main:'#949494');ctx.textAlign='center';ctx.fillStyle=isEvent?'#fff':'#fff';ctx.font='400 24px "NanumBarunGothic",sans-serif';ctx.fillText(label,left+bw/2,by+27);ctx.textAlign='left';ctx.fillStyle=isEvent?main:'#999';ctx.font=(isEvent?'400 40px Montserrat,sans-serif':'300 26px Montserrat,sans-serif');const val=(Number(value)||0).toLocaleString('ko-KR');ctx.fillText(val,valueX,valueY,235);if(!isEvent){const w=ctx.measureText(val).width;ctx.strokeStyle='#999';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(valueX,valueY-8);ctx.lineTo(valueX+w,valueY-8);ctx.stroke();}}
   priceRow(startY,$('giftNormalLabel').value,normal,'normal',108,-1);priceRow(startY+rowGap,$('giftEventLabel').value,event,extraOn?'normal':'event',108,-1);if(extraOn)priceRow(startY+rowGap*2,$('giftExtraLabel').value,$('giftExtra').value,'event',130,3);
  }
  if(selected==='photos'){ctx.save();ctx.strokeStyle='#287de0';ctx.setLineDash([5,4]);ctx.strokeRect(ix+10,iy+80,iw-20,ih-90);ctx.restore();}
@@ -508,13 +519,47 @@ $('extraRowToggle').addEventListener('change',()=>{$('extraRowInputs').classList
 const giftFieldIds=['giftMainColor','giftGradientColor','giftOptionNo','giftTitle','giftContents','giftDiscount','giftNormalLabel','giftNormal','giftEventLabel','giftEvent','giftExtraLabel','giftExtra'];giftFieldIds.forEach(id=>$(id).addEventListener('input',()=>{if(['giftNormal','giftEvent','giftExtra'].includes(id))updateGiftDiscount();else{draw();persistWorkspace()}}));
 ['giftOptionNoToggle','giftPriceToggle','giftExtraToggle'].forEach(id=>$(id).addEventListener('change',()=>{$('giftExtraFields').classList.toggle('hide',!$('giftExtraToggle').checked);if(id==='giftExtraToggle')updateGiftDiscount();else{draw();persistWorkspace()}}));
 $('giftIcon').addEventListener('change',()=>{cfg.giftIcon=$('giftIcon').value;draw();persistWorkspace()});
-function updateGiftDiscount(){const normal=Number($('giftNormal').value)||0;const extraOn=$('giftExtraToggle').checked;const sale=extraOn?(Number($('giftExtra').value)||0):(Number($('giftEvent').value)||0);$('giftDiscount').value=normal>0&&sale>0?Math.max(0,Math.round((1-sale/normal)*100)):0;draw();persistWorkspace()}
+function giftDiscountFor(extraOn){
+ const normal=Number($('giftNormal').value)||0;
+ const sale=Number($(extraOn?'giftExtra':'giftEvent').value)||0;
+ return normal>0&&sale>0?Math.max(0,Math.round((1-sale/normal)*100)):0;
+}
+function updateGiftDiscount(){
+ $('giftDiscount').value=giftDiscountFor($('giftExtraToggle').checked);
+ draw();persistWorkspace();
+}
 
 function setGiftAlign(mode){cfg.photoAlign=mode;$('photoCenterGift').classList.toggle('active',mode==='center');$('photoLeftGift').classList.toggle('active',mode==='left');draw();persistWorkspace()}
 $('photoCenterGift').onclick=()=>setGiftAlign('center');$('photoLeftGift').onclick=()=>setGiftAlign('left');
 $('giftPhotos').addEventListener('change',e=>{const loadToken=++photoLoadToken,templateAtUpload=activeTemplate;[...e.target.files].forEach(file=>{const im=new Image();im.crossOrigin='anonymous';im.onload=()=>{if(loadToken!==photoLoadToken||activeTemplate!==templateAtUpload)return;im._src=im.src;im._name=file.name;im.targetHeight=400;im.gapAfter=DEFAULT_PHOTO_GAP;im.bottomMargin=0;photos.push(im);refreshPhotos();draw();persistWorkspace()};im.src=URL.createObjectURL(file)});e.target.value=''});
 $('giftClearPhotos').onclick=()=>{photoLoadToken++;workspaceOptionName='';photos=[];cfg.photoOffset=0;photoOffsetInput().value=0;refreshPhotos();$('giftTitle').value='';$('giftNormalLabel').value='정상가';$('giftNormal').value='';$('giftEventLabel').value='행사가';$('giftEvent').value='';$('giftExtraToggle').checked=false;$('giftExtraFields').classList.add('hide');$('giftExtraLabel').value='알림받기';$('giftExtra').value='';$('giftDiscount').value='0';draw();persistWorkspace()};
-$('giftDownload').onclick=()=>{selected=null;draw();const a=document.createElement('a');a.download='gift-set-option.png';a.href=canvas.toDataURL('image/png');a.click()};
+const giftPngVariants=[
+ {suffix:'01_옵션번호_가격',showNo:true, showPrice:true, extraOn:false},
+ {suffix:'02_가격',         showNo:false,showPrice:true, extraOn:false},
+ {suffix:'03_가격없음',     showNo:false,showPrice:false,extraOn:false},
+ {suffix:'04_추가가격',     showNo:false,showPrice:true, extraOn:true}
+];
+$('giftDownload').onclick=()=>{
+ const title=$('giftTitle').value.trim().replace(/[\\/:*?"<>|\s]+/g,'_').slice(0,70)||'gift-set';
+ const output=document.createElement('canvas');
+ try{
+  const links=giftPngVariants.map(variant=>{
+   renderGift(output,variant);
+   const link=document.createElement('a');
+   link.download=title+'_'+variant.suffix+'.png';
+   link.href=output.toDataURL('image/png');
+   return link;
+  });
+  links.forEach((link,i)=>setTimeout(()=>{
+   document.body.appendChild(link);
+   link.click();
+   link.remove();
+  },i*250));
+ }catch(error){
+  console.error(error);
+  showNotice('PNG 다운로드 실패','이미지를 확인한 후 다시 시도해 주세요.');
+ }
+};
 $('giftSaveOption').onclick=()=>$('saveOption').click();
 
 function updateDiscount(){const n=+$('normal').value||0;const useExtra=activeTemplate==='스마트스토어'&&$('extraRowToggle').checked;const basis=useExtra?+$('extraPrice').value||0:+$('finalPrice').value||0;$('discount').value=n>0&&basis>0?Math.max(0,Math.round((1-basis/n)*100)):0;draw()}$('normal').addEventListener('input',updateDiscount);$('finalPrice').addEventListener('input',updateDiscount);$('extraPrice').addEventListener('input',()=>{draw();if($('extraRowToggle').checked)updateDiscount()});$('extraRowToggle').addEventListener('change',updateDiscount);$('lowerBadge').addEventListener('change',()=>{draw();persistWorkspace()});
