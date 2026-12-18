@@ -528,9 +528,8 @@ function renderGift(canvas,{showNo,showPrice,extraOn},selected=null,source={cfg,
 }
 // Stored gaps remain absolute pixels for compatibility with existing options.
 const DEFAULT_PHOTO_GAP=10;
-// Lay out photos in array order, then paint the top list entry last.
+// Draw in list order so lower rows cover earlier photos.
 function paintPhotoLayers(ctx,items,origin,bottom){
- items.sort((a,b)=>(a.im.layerOrder??0)-(b.im.layerOrder??0));
  for(const {im,x,w,h} of items){
   ctx.drawImage(im,origin+x,bottom-h-Math.max(0,Number(im.bottomMargin)||0),w,h);
  }
@@ -551,17 +550,6 @@ function restoreSlotGaps(previous){
   // Only limit an overlap that would swallow the entire narrower image.
   if(-gaps[i]>=narrow)gaps[i]=-Math.floor(narrow*0.8);
  }
- // A back layer can also be covered by two separate foreground neighbors.
- for(let i=1;i<photos.length-1;i++){
-  if(!changed[i-1]&&!changed[i])continue;
-  const rank=photos[i].layerOrder;
-  if(photos[i-1].layerOrder<rank||photos[i+1].layerOrder<rank)continue;
-  if(gaps[i-1]>=0||gaps[i]>=0||-gaps[i-1]-gaps[i]<widths[i])continue;
-  const limit=Math.floor(widths[i]*0.8);
-  const scale=limit/(-gaps[i-1]-gaps[i]);
-  gaps[i-1]=Math.ceil(gaps[i-1]*scale);
-  gaps[i]=Math.ceil(gaps[i]*scale);
- }
  photos.forEach((im,i)=>im.gapAfter=gaps[i]);
 }
 function moveLayer(im,target,after){
@@ -572,8 +560,6 @@ function moveLayer(im,target,after){
  const previous=photos.slice();
  photos.splice(from,1);
  photos.splice(to,0,im);
- // Use one order for both position and stacking after an explicit move.
- photos.forEach((image,i)=>image.layerOrder=photos.length-i);
  restoreSlotGaps(previous);
  refreshPhotos();draw();persistWorkspace();
 }
@@ -581,7 +567,7 @@ let draggedPhoto=null;
 function addLayerEndTarget(box){
  const end=document.createElement('div');
  end.className='layer-end';
- end.textContent='여기에 놓으면 맨 아래로 이동합니다';
+ end.textContent='여기에 놓으면 목록 맨 아래로 이동해 가장 앞에 보입니다.';
  end.ondragover=e=>{
   if(!draggedPhoto)return;
   e.preventDefault();
@@ -670,7 +656,6 @@ function choosePhotoReplacement(original){
    next._name=file.name;
    next._storagePath='';
    next.targetHeight=original.targetHeight;
-   next.layerOrder=original.layerOrder;
    next.gapAfter=original.gapAfter;
    next.bottomMargin=original.bottomMargin;
    photos[index]=next;
@@ -694,7 +679,7 @@ function refreshPhotos(){
   if(layers.length>1){
    const hint=document.createElement('div');
    hint.className='layer-hint';
-   hint.textContent='목록은 왼쪽부터 순서대로 표시됩니다. 맨 위로 드래그하면 가장 앞에 보입니다.';
+   hint.textContent='목록 아래에 있는 이미지일수록 겹칠 때 앞에 보입니다.';
    box.append(hint);
   }
   layers.forEach(im=>{
@@ -703,7 +688,7 @@ function refreshPhotos(){
   const thumb=document.createElement('img');thumb.src=im.src;
   const name=document.createElement('span');name.textContent=im._name||im.name||'';name.title=name.textContent;
   const del=document.createElement('button');del.textContent='삭제';del.onclick=()=>{photos.splice(photos.indexOf(im),1);refreshPhotos();draw();persistWorkspace()};
-  const duplicate=document.createElement('button');duplicate.type='button';duplicate.className='clone';duplicate.textContent='복제';duplicate.title='같은 이미지를 한 장 더 추가합니다';duplicate.onclick=()=>{const copy=new Image();copy.crossOrigin='anonymous';copy._src=im._src||im.src;copy._name=im._name||im.name||'';copy.name=copy._name;copy._storagePath=im._storagePath||'';copy.targetHeight=im.targetHeight||400;copy.gapAfter=im.gapAfter??DEFAULT_PHOTO_GAP;copy.bottomMargin=im.bottomMargin??0;copy.onload=()=>{const index=photos.indexOf(im);if(index<0)return;const rank=im.layerOrder??0;photos.forEach(image=>{if((image.layerOrder??0)>rank)image.layerOrder++});copy.layerOrder=rank+1;photos.splice(index,0,copy);refreshPhotos();draw();persistWorkspace()};copy.onerror=()=>showNotice('이미지 복제 실패','이미지를 복제하지 못했습니다. 다시 시도해 주세요.');copy.src=im.currentSrc||im.src};
+  const duplicate=document.createElement('button');duplicate.type='button';duplicate.className='clone';duplicate.textContent='복제';duplicate.title='같은 이미지를 한 장 더 추가합니다';duplicate.onclick=()=>{const copy=new Image();copy.crossOrigin='anonymous';copy._src=im._src||im.src;copy._name=im._name||im.name||'';copy.name=copy._name;copy._storagePath=im._storagePath||'';copy.targetHeight=im.targetHeight||400;copy.gapAfter=im.gapAfter??DEFAULT_PHOTO_GAP;copy.bottomMargin=im.bottomMargin??0;copy.onload=()=>{const index=photos.indexOf(im);if(index<0)return;photos.splice(index,0,copy);refreshPhotos();draw();persistWorkspace()};copy.onerror=()=>showNotice('이미지 복제 실패','이미지를 복제하지 못했습니다. 다시 시도해 주세요.');copy.src=im.currentSrc||im.src};
   const replace=document.createElement('button');
   replace.type='button';
   replace.className='replace';
@@ -749,11 +734,7 @@ async function uploadProductPhotos(e){
   valid.forEach(im=>URL.revokeObjectURL(im.src));
   return;
  }
- let rank=photos.reduce((min,im)=>Math.min(min,im.layerOrder??0),0);
- for(const im of valid){
-  im.layerOrder=--rank;
-  photos.push(im);
- }
+ photos.push(...valid);
  refreshPhotos();draw();persistWorkspace();
  if(valid.length<files.length)showNotice('이미지 업로드','불러오지 못한 파일이 있습니다. 파일을 확인해 주세요.');
 }
@@ -920,7 +901,7 @@ let activeTemplate='스마트스토어';
 const templateStoreKey='optionStudioWorkspaceTabsV1';
 function serializeWorkspace(){
  const fields={};['name','normalLabel','normal','eventLabel','event','finalLabel','finalPrice','discount','templateName','themeColor','highlightColor','kashoraThemeColor','extraRowToggle','extraLabel','extraPrice','lowerBadge','smartGiftToggle','naverExclusiveToggle','smartGiftImageHeight','smartGiftImageBottom','giftMainColor','giftGradientColor','giftOptionNoToggle','giftMainColor','giftGradientColor','giftTitle','giftContents','giftDiscount','giftIcon','giftPriceToggle','giftNormalLabel','giftNormal','giftEventLabel','giftEvent','giftExtraToggle','giftExtraLabel','giftExtra'].forEach(id=>fields[id]=$(id).type==='checkbox'?$(id).checked:$(id).value);
- return {fields,cfg,workspaceOptionName,smartGiftImagePath:window.optionStudioGiftPath||'',smartGiftImage:smartGiftImageData||(smartGiftImage?smartGiftImage.src:''),smartGiftImageName:$('smartGiftImageName').textContent,photos:photos.map(im=>({src:im.src,storagePath:im._storagePath||'',name:im._name||im.name||'',targetHeight:im.targetHeight||400,layerOrder:im.layerOrder??0,gapAfter:im.gapAfter??DEFAULT_PHOTO_GAP,bottomMargin:im.bottomMargin??0}))};
+ return {fields,cfg,workspaceOptionName,smartGiftImagePath:window.optionStudioGiftPath||'',smartGiftImage:smartGiftImageData||(smartGiftImage?smartGiftImage.src:''),smartGiftImageName:$('smartGiftImageName').textContent,photos:photos.map(im=>({src:im.src,storagePath:im._storagePath||'',name:im._name||im.name||'',targetHeight:im.targetHeight||400,gapAfter:im.gapAfter??DEFAULT_PHOTO_GAP,bottomMargin:im.bottomMargin??0}))};
 }
 function persistWorkspace(){try{const all=JSON.parse(localStorage.getItem(templateStoreKey)||'{}');all[activeTemplate]=serializeWorkspace();localStorage.setItem(templateStoreKey,JSON.stringify(all))}catch(e){}}
 let firstGiftOpen=true;
@@ -933,7 +914,7 @@ function restoreWorkspace(name){
  const all=JSON.parse(localStorage.getItem(templateStoreKey)||'{}'),state=all[name];
  workspaceOptionName=state?.workspaceOptionName||'';
  $('naverExclusiveToggle').checked=!!(state&&state.fields&&state.fields.naverExclusiveToggle);
- if(state){Object.entries(state.fields||{}).forEach(([id,v])=>{if($(id)){if($(id).type==='checkbox')$(id).checked=!!v;else $(id).value=v}});cfg={...cfg,themeBackground:false,backgroundColor:null,photoOffset:0,...(state.cfg||{})};smartGiftImage=null;window.optionStudioGiftPath=state.smartGiftImagePath||'';smartGiftImageData=state.smartGiftImage||'';$('smartGiftImageName').textContent=state.smartGiftImageName||'이미지가 선택되지 않았어요.';refreshSmartGiftImageList();if(state.smartGiftImage){const gim=new Image();gim.crossOrigin='anonymous';gim.onload=()=>{if(loadToken!==photoLoadToken||activeTemplate!==name)return;smartGiftImage=gim;draw()};gim.src=state.smartGiftImage}photos=[];refreshPhotos();(state.photos||[]).forEach((item,index)=>{const im=new Image();im.crossOrigin='anonymous';im._name=item.name;im.name=item.name;im._storagePath=item.storagePath||'';im.targetHeight=item.targetHeight||400;im.layerOrder=item.layerOrder??0;im.gapAfter=item.gapAfter??DEFAULT_PHOTO_GAP;im.bottomMargin=item.bottomMargin??0;photos[index]=im;im.onload=()=>{if(loadToken!==photoLoadToken||activeTemplate!==name)return;refreshPhotos();draw();persistWorkspace()};im.src=item.src})}
+ if(state){Object.entries(state.fields||{}).forEach(([id,v])=>{if($(id)){if($(id).type==='checkbox')$(id).checked=!!v;else $(id).value=v}});cfg={...cfg,themeBackground:false,backgroundColor:null,photoOffset:0,...(state.cfg||{})};smartGiftImage=null;window.optionStudioGiftPath=state.smartGiftImagePath||'';smartGiftImageData=state.smartGiftImage||'';$('smartGiftImageName').textContent=state.smartGiftImageName||'이미지가 선택되지 않았어요.';refreshSmartGiftImageList();if(state.smartGiftImage){const gim=new Image();gim.crossOrigin='anonymous';gim.onload=()=>{if(loadToken!==photoLoadToken||activeTemplate!==name)return;smartGiftImage=gim;draw()};gim.src=state.smartGiftImage}photos=[];refreshPhotos();(state.photos||[]).forEach((item,index)=>{const im=new Image();im.crossOrigin='anonymous';im._name=item.name;im.name=item.name;im._storagePath=item.storagePath||'';im.targetHeight=item.targetHeight||400;im.gapAfter=item.gapAfter??DEFAULT_PHOTO_GAP;im.bottomMargin=item.bottomMargin??0;photos[index]=im;im.onload=()=>{if(loadToken!==photoLoadToken||activeTemplate!==name)return;refreshPhotos();draw();persistWorkspace()};im.src=item.src})}
  else {photos=[];cfg={theme:'#7eaff1',themeBackground:false,backgroundColor:null,highlight:'#fff77a',kashoraTheme:'#7eaff1',photoPos:{x:211,y:330},photoAlign:'center',photoOffset:0,titlePos:{x:215,y:499}};$('name').value='';$('normalLabel').value='정상가';$('normal').value='';$('eventLabel').value='행사가';$('event').value='';$('finalLabel').value='최종혜택가(알림받기)';$('finalPrice').value='';$('discount').value='0';$('extraRowToggle').checked=false;$('extraRowInputs').classList.add('hide');$('extraLabel').value='';$('extraPrice').value='';$('templateName').value=name;restoreThemeColor();$('highlightColor').value=cfg.highlight;$('kashoraThemeColor').value=cfg.kashoraTheme||'#7eaff1';$('giftGradientColor').value=cfg.giftGradient||'#ececf8';$('giftMainColor').value=cfg.giftTheme||'#4e76cd';$('giftIcon').value=cfg.giftIcon||'box';refreshPhotos()}
  if(name==='선물세트'&&firstGiftOpen){
   firstGiftOpen=false;
@@ -1338,7 +1319,6 @@ async function decodeOptionPhotos(photos,signed){
   im.src=signed.get(path)||path;
   await im.decode();
   im.targetHeight=photo.targetHeight||400;
-  im.layerOrder=photo.layerOrder??0;
   im.gapAfter=photo.gapAfter??DEFAULT_PHOTO_GAP;
   im.bottomMargin=photo.bottomMargin??0;
   return im;
@@ -1465,10 +1445,10 @@ $('downloadSelectedOptions').onclick=()=>{
   setTimeout(()=>{a.click();a.remove()},i*250);
  });
 };
-function captureOption(preview=canvas){const fields={};['name','normalLabel','normal','eventLabel','event','finalLabel','finalPrice','discount','templateName','themeColor','highlightColor','kashoraThemeColor','extraRowToggle','extraLabel','extraPrice','lowerBadge','smartGiftToggle','naverExclusiveToggle','smartGiftImageHeight','smartGiftImageBottom','giftMainColor','giftGradientColor','giftOptionNoToggle','giftMainColor','giftGradientColor','giftTitle','giftContents','giftDiscount','giftIcon','giftPriceToggle','giftNormalLabel','giftNormal','giftEventLabel','giftEvent','giftExtraToggle','giftExtraLabel','giftExtra'].forEach(id=>fields[id]=$(id).type==='checkbox'?$(id).checked:$(id).value);const savedPhotos=photos.map(im=>{const c=document.createElement('canvas');c.width=im.naturalWidth||im.width;c.height=im.naturalHeight||im.height;c.getContext('2d').drawImage(im,0,0);return {src:c.toDataURL('image/png'),storagePath:im._storagePath||'',name:im._name||im.name||'',targetHeight:im.targetHeight||400,layerOrder:im.layerOrder??0,gapAfter:im.gapAfter??DEFAULT_PHOTO_GAP,bottomMargin:im.bottomMargin??0}});return {template:activeTemplate,fields,cfg:JSON.parse(JSON.stringify(cfg)),smartGiftImagePath:window.optionStudioGiftPath||'',smartGiftImage:smartGiftImageData||(smartGiftImage?smartGiftImage.src:''),smartGiftImageName:$('smartGiftImageName').textContent,photos:savedPhotos,preview:preview.toDataURL('image/png')}}
+function captureOption(preview=canvas){const fields={};['name','normalLabel','normal','eventLabel','event','finalLabel','finalPrice','discount','templateName','themeColor','highlightColor','kashoraThemeColor','extraRowToggle','extraLabel','extraPrice','lowerBadge','smartGiftToggle','naverExclusiveToggle','smartGiftImageHeight','smartGiftImageBottom','giftMainColor','giftGradientColor','giftOptionNoToggle','giftMainColor','giftGradientColor','giftTitle','giftContents','giftDiscount','giftIcon','giftPriceToggle','giftNormalLabel','giftNormal','giftEventLabel','giftEvent','giftExtraToggle','giftExtraLabel','giftExtra'].forEach(id=>fields[id]=$(id).type==='checkbox'?$(id).checked:$(id).value);const savedPhotos=photos.map(im=>{const c=document.createElement('canvas');c.width=im.naturalWidth||im.width;c.height=im.naturalHeight||im.height;c.getContext('2d').drawImage(im,0,0);return {src:c.toDataURL('image/png'),storagePath:im._storagePath||'',name:im._name||im.name||'',targetHeight:im.targetHeight||400,gapAfter:im.gapAfter??DEFAULT_PHOTO_GAP,bottomMargin:im.bottomMargin??0}});return {template:activeTemplate,fields,cfg:JSON.parse(JSON.stringify(cfg)),smartGiftImagePath:window.optionStudioGiftPath||'',smartGiftImage:smartGiftImageData||(smartGiftImage?smartGiftImage.src:''),smartGiftImageName:$('smartGiftImageName').textContent,photos:savedPhotos,preview:preview.toDataURL('image/png')}}
 async function loadSavedOption(item){if((item.template||'스마트스토어')!==activeTemplate)return;const loadToken=++photoLoadToken;try{const sourcePhotos=item.photos||[],paths=sourcePhotos.map(data=>data.storagePath||data.src),giftPath=item.smartGiftImagePath||item.smartGiftImage||'',signed=await window.optionStudioSignAssets([...paths,giftPath]);if(loadToken!==photoLoadToken)return;item={...item,photos:sourcePhotos.map((data,index)=>({...data,src:signed.get(paths[index])||paths[index]})),smartGiftImage:signed.get(giftPath)||giftPath};}catch(error){showNotice('이미지 불러오기 실패',String(error.message||error));return;}
  workspaceOptionName=item.name;
- $('naverExclusiveToggle').checked=!!(item.fields||{}).naverExclusiveToggle;Object.entries(item.fields||{}).forEach(([id,v])=>{if($(id)){if($(id).type==='checkbox')$(id).checked=!!v;else $(id).value=v}});cfg={...cfg,themeBackground:false,backgroundColor:null,photoOffset:0,...(item.cfg||{})};smartGiftImage=null;window.optionStudioGiftPath=item.smartGiftImagePath||'';smartGiftImageData=item.smartGiftImage||'';$('smartGiftImageName').textContent=item.smartGiftImageName||'이미지가 선택되지 않았어요.';refreshSmartGiftImageList();if(item.smartGiftImage){const gim=new Image();gim.crossOrigin='anonymous';gim.onload=()=>{smartGiftImage=gim;draw()};gim.src=item.smartGiftImage}photos=[];refreshPhotos();(item.photos||[]).forEach((data,index)=>{const im=new Image();im.crossOrigin='anonymous';im._name=data.name;im.name=data.name;im._storagePath=data.storagePath||'';im.targetHeight=data.targetHeight||400;im.layerOrder=data.layerOrder??0;im.gapAfter=data.gapAfter??DEFAULT_PHOTO_GAP;im.bottomMargin=data.bottomMargin??0;photos[index]=im;im.onload=()=>{if(loadToken!==photoLoadToken)return;refreshPhotos();draw()};im.src=data.src});$('extraRowToggleWrap').classList.toggle('hide',activeTemplate!=='스마트스토어');$('extraRowInputs').classList.toggle('hide',activeTemplate!=='스마트스토어'||!$('extraRowToggle').checked);restoreThemeColor();$('highlightColor').value=cfg.highlight;$('kashoraThemeColor').value=cfg.kashoraTheme||'#7eaff1';$('giftGradientColor').value=cfg.giftGradient||'#ececf8';$('giftMainColor').value=cfg.giftTheme||'#4e76cd';$('giftIcon').value=cfg.giftIcon||'box';setPhotoAlign(cfg.photoAlign||'center');if(!(item.photos||[]).length){refreshPhotos();draw()}persistWorkspace();$('productPane').classList.toggle('hide',activeTemplate==='선물세트');$('giftPane').classList.toggle('hide',activeTemplate!=='선물세트');$('giftExtraFields').classList.toggle('hide',!$('giftExtraToggle').checked);$('smartGiftControls').classList.toggle('hide',!$('smartGiftToggle').checked);refreshSmartGiftImageList()}
+ $('naverExclusiveToggle').checked=!!(item.fields||{}).naverExclusiveToggle;Object.entries(item.fields||{}).forEach(([id,v])=>{if($(id)){if($(id).type==='checkbox')$(id).checked=!!v;else $(id).value=v}});cfg={...cfg,themeBackground:false,backgroundColor:null,photoOffset:0,...(item.cfg||{})};smartGiftImage=null;window.optionStudioGiftPath=item.smartGiftImagePath||'';smartGiftImageData=item.smartGiftImage||'';$('smartGiftImageName').textContent=item.smartGiftImageName||'이미지가 선택되지 않았어요.';refreshSmartGiftImageList();if(item.smartGiftImage){const gim=new Image();gim.crossOrigin='anonymous';gim.onload=()=>{smartGiftImage=gim;draw()};gim.src=item.smartGiftImage}photos=[];refreshPhotos();(item.photos||[]).forEach((data,index)=>{const im=new Image();im.crossOrigin='anonymous';im._name=data.name;im.name=data.name;im._storagePath=data.storagePath||'';im.targetHeight=data.targetHeight||400;im.gapAfter=data.gapAfter??DEFAULT_PHOTO_GAP;im.bottomMargin=data.bottomMargin??0;photos[index]=im;im.onload=()=>{if(loadToken!==photoLoadToken)return;refreshPhotos();draw()};im.src=data.src});$('extraRowToggleWrap').classList.toggle('hide',activeTemplate!=='스마트스토어');$('extraRowInputs').classList.toggle('hide',activeTemplate!=='스마트스토어'||!$('extraRowToggle').checked);restoreThemeColor();$('highlightColor').value=cfg.highlight;$('kashoraThemeColor').value=cfg.kashoraTheme||'#7eaff1';$('giftGradientColor').value=cfg.giftGradient||'#ececf8';$('giftMainColor').value=cfg.giftTheme||'#4e76cd';$('giftIcon').value=cfg.giftIcon||'box';setPhotoAlign(cfg.photoAlign||'center');if(!(item.photos||[]).length){refreshPhotos();draw()}persistWorkspace();$('productPane').classList.toggle('hide',activeTemplate==='선물세트');$('giftPane').classList.toggle('hide',activeTemplate!=='선물세트');$('giftExtraFields').classList.toggle('hide',!$('giftExtraToggle').checked);$('smartGiftControls').classList.toggle('hide',!$('smartGiftToggle').checked);refreshSmartGiftImageList()}
 const optionNameDialog=$('optionNameDialog'),optionNameInput=$('optionNameInput');
 const resetNameMode=setupOptionNameInput(optionNameInput,$('optionNameMode'));
 let selectedSavedId=null;
