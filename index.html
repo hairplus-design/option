@@ -538,29 +538,16 @@ function photoLayers(){
  // List and coordinates always follow the stored photo array, including legacy options.
  return photos.slice();
 }
-function restoreSlotGaps(previous){
- // Gaps belong to the spaces between slots, including the unused final gap.
- const gaps=previous.map(im=>im.gapAfter??DEFAULT_PHOTO_GAP);
- const widths=photos.map(im=>im.width*(Math.max(20,Number(im.targetHeight)||400)/im.height));
- const changed=gaps.map((_,i)=>i+1<photos.length&&
-  (photos[i]!==previous[i]||photos[i+1]!==previous[i+1]));
- for(let i=0;i<photos.length-1;i++){
-  if(!changed[i]||gaps[i]>=0)continue;
-  const narrow=Math.min(widths[i],widths[i+1]);
-  // Only limit an overlap that would swallow the entire narrower image.
-  if(-gaps[i]>=narrow)gaps[i]=-Math.floor(narrow*0.8);
- }
- photos.forEach((im,i)=>im.gapAfter=gaps[i]);
-}
 function moveLayer(im,target,after){
  const from=photos.indexOf(im),dest=photos.indexOf(target);
  if(from<0||dest<0||from===dest)return;
  const to=dest+Number(after)-Number(from<dest);
  if(from===to)return;
- const previous=photos.slice();
+ // Keep the entered spacing at each position, regardless of image width.
+ const gaps=photos.map(photo=>photo.gapAfter??DEFAULT_PHOTO_GAP);
  photos.splice(from,1);
  photos.splice(to,0,im);
- restoreSlotGaps(previous);
+ photos.forEach((photo,i)=>photo.gapAfter=gaps[i]);
  refreshPhotos();draw();persistWorkspace();
 }
 let draggedPhoto=null;
