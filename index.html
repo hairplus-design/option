@@ -31,6 +31,9 @@ textarea{resize:none}input[type=color]{height:38px;padding:3px}.upload{display:b
 .layer-row::before,.layer-row::after{content:"";position:absolute;left:0;right:0;height:4px}
 .layer-row::before{top:-4px}.layer-row::after{bottom:-4px}
 .layer-dragging{opacity:.45}
+.layer-end{display:none}
+.moving-layer .layer-end{display:block;border:1px dashed #9bbcf0;border-radius:7px;padding:10px;text-align:center;font-size:11px;color:#24518b}
+.moving-layer .layer-end-active{background:#eaf2ff;border-color:#427aca}
 .layer-before{box-shadow:0 -3px #427aca}
 .layer-after{box-shadow:0 3px #427aca}
 .layer-hint{font-size:11px;color:#64748b;line-height:1.5}
@@ -566,18 +569,37 @@ function moveLayer(im,target,after){
  if(from<0||dest<0||from===dest)return;
  const to=dest+Number(after)-Number(from<dest);
  if(from===to)return;
- // Preserve the relative stacking of untouched photos, even with tied legacy ranks.
  const previous=photos.slice();
- const stack=photos.slice().sort((a,b)=>(a.layerOrder??0)-(b.layerOrder??0)).reverse();
- stack.splice(stack.indexOf(im),1);
  photos.splice(from,1);
  photos.splice(to,0,im);
- stack.splice(to,0,im);
- stack.forEach((image,i)=>image.layerOrder=stack.length-i);
+ // Use one order for both position and stacking after an explicit move.
+ photos.forEach((image,i)=>image.layerOrder=photos.length-i);
  restoreSlotGaps(previous);
  refreshPhotos();draw();persistWorkspace();
 }
 let draggedPhoto=null;
+function addLayerEndTarget(box){
+ const end=document.createElement('div');
+ end.className='layer-end';
+ end.textContent='여기에 놓으면 맨 아래로 이동합니다';
+ end.ondragover=e=>{
+  if(!draggedPhoto)return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect='move';
+  end.classList.add('layer-end-active');
+ };
+ end.ondragleave=()=>end.classList.remove('layer-end-active');
+ end.ondrop=e=>{
+  if(!draggedPhoto)return;
+  e.preventDefault();
+  const source=draggedPhoto;
+  draggedPhoto=null;
+  box.classList.remove('moving-layer');
+  end.classList.remove('layer-end-active');
+  moveLayer(source,photos.at(-1),true);
+ };
+ box.append(end);
+}
 function attachLayerDrag(row,handle,im,box){
  handle.draggable=true;
  handle.tabIndex=0;
@@ -596,10 +618,12 @@ function attachLayerDrag(row,handle,im,box){
   draggedPhoto=im;
   e.dataTransfer.effectAllowed='move';
   e.dataTransfer.setData('application/x-option-photo','layer');
+  box.classList.add('moving-layer');
   row.classList.add('layer-dragging');
  };
  handle.ondragend=()=>{
   draggedPhoto=null;
+  box.classList.remove('moving-layer');
   row.classList.remove('layer-dragging');
   box.querySelectorAll('.layer-before,.layer-after').forEach(el=>el.classList.remove('layer-before','layer-after'));
  };
@@ -616,6 +640,7 @@ function attachLayerDrag(row,handle,im,box){
   if(!draggedPhoto)return;
   e.preventDefault();clear();
   const source=draggedPhoto,below=after(e);
+  box.classList.remove('moving-layer');
   draggedPhoto=null;
   moveLayer(source,im,below);
  };
@@ -698,7 +723,9 @@ function refreshPhotos(){
    wrap.append(input);controls.append(wrap);
   });
   row.append(top,controls);box.append(row);
- })});
+  });
+  if(layers.length>1)addLayerEndTarget(box);
+ });
 }
 async function uploadProductPhotos(e){
  const files=Array.from(e.target.files);
