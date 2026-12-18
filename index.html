@@ -522,7 +522,7 @@ function renderGift(canvas,{showNo,showPrice,extraOn},selected=null,source={cfg,
 }
 // Stored gaps remain absolute pixels for compatibility with existing options.
 const DEFAULT_PHOTO_GAP=10;
-// The photos array defines horizontal placement. Layer order only affects painting.
+// Lay out photos in array order, then paint the top list entry last.
 function paintPhotoLayers(ctx,items,origin,bottom){
  items.sort((a,b)=>(a.im.layerOrder??0)-(b.im.layerOrder??0));
  for(const {im,x,w,h} of items){
@@ -539,8 +539,13 @@ function setLayers(layers){
 function moveLayer(im,target,after){
  const layers=photoLayers();
  if(im===target||!layers.includes(im)||!layers.includes(target))return;
- layers.splice(layers.indexOf(im),1);
- layers.splice(layers.indexOf(target)+Number(after),0,im);
+ const from=layers.indexOf(im);
+ layers.splice(from,1);
+ const to=layers.indexOf(target)+Number(after);
+ if(from===to)return;
+ layers.splice(to,0,im);
+ // Keep legacy layouts intact until the user reorders the stack.
+ photos.splice(0,photos.length,...layers);
  setLayers(layers);
 }
 let draggedPhoto=null;
@@ -635,7 +640,7 @@ function refreshPhotos(){
   if(layers.length>1){
    const hint=document.createElement('div');
    hint.className='layer-hint';
-   hint.textContent='이미지를 드래그해 순서를 바꾸세요. 위쪽 이미지가 앞에 보입니다.';
+   hint.textContent='목록 위에서부터 왼쪽에 배치되며, 겹치면 위쪽 이미지가 앞에 보입니다.';
    box.append(hint);
   }
   layers.forEach(im=>{
@@ -644,7 +649,7 @@ function refreshPhotos(){
   const thumb=document.createElement('img');thumb.src=im.src;
   const name=document.createElement('span');name.textContent=im._name||im.name||'';name.title=name.textContent;
   const del=document.createElement('button');del.textContent='삭제';del.onclick=()=>{photos.splice(photos.indexOf(im),1);refreshPhotos();draw();persistWorkspace()};
-  const duplicate=document.createElement('button');duplicate.type='button';duplicate.className='clone';duplicate.textContent='복제';duplicate.title='같은 이미지를 한 장 더 추가합니다';duplicate.onclick=()=>{const copy=new Image();copy.crossOrigin='anonymous';copy._src=im._src||im.src;copy._name=im._name||im.name||'';copy.name=copy._name;copy._storagePath=im._storagePath||'';copy.targetHeight=im.targetHeight||400;copy.gapAfter=im.gapAfter??DEFAULT_PHOTO_GAP;copy.bottomMargin=im.bottomMargin??0;copy.onload=()=>{const index=photos.indexOf(im);if(index<0)return;const layers=photoLayers();layers.splice(layers.indexOf(im),0,copy);photos.splice(index+1,0,copy);setLayers(layers)};copy.onerror=()=>showNotice('이미지 복제 실패','이미지를 복제하지 못했습니다. 다시 시도해 주세요.');copy.src=im.currentSrc||im.src};
+  const duplicate=document.createElement('button');duplicate.type='button';duplicate.className='clone';duplicate.textContent='복제';duplicate.title='같은 이미지를 한 장 더 추가합니다';duplicate.onclick=()=>{const copy=new Image();copy.crossOrigin='anonymous';copy._src=im._src||im.src;copy._name=im._name||im.name||'';copy.name=copy._name;copy._storagePath=im._storagePath||'';copy.targetHeight=im.targetHeight||400;copy.gapAfter=im.gapAfter??DEFAULT_PHOTO_GAP;copy.bottomMargin=im.bottomMargin??0;copy.onload=()=>{const index=photos.indexOf(im);if(index<0)return;const layers=photoLayers();layers.splice(layers.indexOf(im),0,copy);photos.splice(index,0,copy);setLayers(layers)};copy.onerror=()=>showNotice('이미지 복제 실패','이미지를 복제하지 못했습니다. 다시 시도해 주세요.');copy.src=im.currentSrc||im.src};
   const replace=document.createElement('button');
   replace.type='button';
   replace.className='replace';
@@ -666,7 +671,7 @@ function refreshPhotos(){
   row.append(top,controls);box.append(row);
  })});
 }
-$('photos').addEventListener('change',e=>{const loadToken=++photoLoadToken,templateAtUpload=activeTemplate;[...e.target.files].forEach(file=>{const im=new Image();im.crossOrigin='anonymous';im.onload=()=>{if(loadToken!==photoLoadToken||activeTemplate!==templateAtUpload)return;im._src=im.src;im._name=file.name;im.targetHeight=400;im.gapAfter=DEFAULT_PHOTO_GAP;im.bottomMargin=0;im.layerOrder=(photoLayers()[0]?.layerOrder??0)+1;photos.push(im);refreshPhotos();draw();persistWorkspace()};im.src=URL.createObjectURL(file)});e.target.value=''});
+$('photos').addEventListener('change',e=>{const loadToken=++photoLoadToken,templateAtUpload=activeTemplate;[...e.target.files].forEach(file=>{const im=new Image();im.crossOrigin='anonymous';im.onload=()=>{if(loadToken!==photoLoadToken||activeTemplate!==templateAtUpload)return;im._src=im.src;im._name=file.name;im.targetHeight=400;im.gapAfter=DEFAULT_PHOTO_GAP;im.bottomMargin=0;im.layerOrder=(photoLayers().at(-1)?.layerOrder??0)-1;photos.push(im);refreshPhotos();draw();persistWorkspace()};im.src=URL.createObjectURL(file)});e.target.value=''});
 $('clearPhotos').onclick=()=>{photoLoadToken++;workspaceOptionName='';photos=[];cfg.photoOffset=0;photoOffsetInput().value=0;refreshPhotos();$('naverExclusiveToggle').checked=false;$('name').value='';$('normalLabel').value='정상가';$('normal').value='';$('eventLabel').value='행사가';$('event').value='';$('finalLabel').value='최종혜택가(알림받기)';$('finalPrice').value='';$('discount').value='0';$('extraRowToggle').checked=false;$('extraRowInputs').classList.add('hide');$('extraLabel').value='';$('extraPrice').value='';draw();persistWorkspace()};
 function photoOffsetInput(){
  return $(activeTemplate==='선물세트'?'giftPhotoOffset':'photoOffset');
@@ -725,7 +730,7 @@ function updateGiftDiscount(){
 
 function setGiftAlign(mode){cfg.photoAlign=mode;$('photoCenterGift').classList.toggle('active',mode==='center');$('photoLeftGift').classList.toggle('active',mode==='left');draw();persistWorkspace()}
 $('photoCenterGift').onclick=()=>setGiftAlign('center');$('photoLeftGift').onclick=()=>setGiftAlign('left');
-$('giftPhotos').addEventListener('change',e=>{const loadToken=++photoLoadToken,templateAtUpload=activeTemplate;[...e.target.files].forEach(file=>{const im=new Image();im.crossOrigin='anonymous';im.onload=()=>{if(loadToken!==photoLoadToken||activeTemplate!==templateAtUpload)return;im._src=im.src;im._name=file.name;im.targetHeight=400;im.gapAfter=DEFAULT_PHOTO_GAP;im.bottomMargin=0;im.layerOrder=(photoLayers()[0]?.layerOrder??0)+1;photos.push(im);refreshPhotos();draw();persistWorkspace()};im.src=URL.createObjectURL(file)});e.target.value=''});
+$('giftPhotos').addEventListener('change',e=>{const loadToken=++photoLoadToken,templateAtUpload=activeTemplate;[...e.target.files].forEach(file=>{const im=new Image();im.crossOrigin='anonymous';im.onload=()=>{if(loadToken!==photoLoadToken||activeTemplate!==templateAtUpload)return;im._src=im.src;im._name=file.name;im.targetHeight=400;im.gapAfter=DEFAULT_PHOTO_GAP;im.bottomMargin=0;im.layerOrder=(photoLayers().at(-1)?.layerOrder??0)-1;photos.push(im);refreshPhotos();draw();persistWorkspace()};im.src=URL.createObjectURL(file)});e.target.value=''});
 $('giftClearPhotos').onclick=()=>{photoLoadToken++;workspaceOptionName='';photos=[];cfg.photoOffset=0;photoOffsetInput().value=0;refreshPhotos();$('giftTitle').value='';$('giftNormalLabel').value='정상가';$('giftNormal').value='';$('giftEventLabel').value='행사가';$('giftEvent').value='';enableGiftDefaults();$('giftExtraLabel').value='알림받기';$('giftExtra').value='';$('giftDiscount').value='0';draw();persistWorkspace()};
 const giftPngVariants=[
  {suffix:'01_옵션번호_가격',showNo:true, showPrice:true, extraOn:false},
