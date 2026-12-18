@@ -27,6 +27,9 @@ textarea{resize:none}input[type=color]{height:38px;padding:3px}.upload{display:b
 .layer-handle{display:flex;align-items:center;gap:6px;flex:1;min-width:0;cursor:grab;user-select:none;border-radius:4px}
 .layer-handle::before{content:"";flex:none;width:10px;height:16px;background:radial-gradient(circle,#8492a7 1.3px,transparent 1.5px) 0 0/5px 5px}
 .layer-handle:focus-visible{outline:2px solid #7eaff1}
+.photo-list .layer-row{position:relative}
+.layer-row::before,.layer-row::after{content:"";position:absolute;left:0;right:0;height:4px}
+.layer-row::before{top:-4px}.layer-row::after{bottom:-4px}
 .layer-dragging{opacity:.45}
 .layer-before{box-shadow:0 -3px #427aca}
 .layer-after{box-shadow:0 3px #427aca}
@@ -533,18 +536,45 @@ function photoLayers(){
  // List and coordinates always follow the stored photo array, including legacy options.
  return photos.slice();
 }
+function restoreSlotGaps(previous){
+ // Gaps belong to the spaces between slots, including the unused final gap.
+ const gaps=previous.map(im=>im.gapAfter??DEFAULT_PHOTO_GAP);
+ const widths=photos.map(im=>im.width*(Math.max(20,Number(im.targetHeight)||400)/im.height));
+ const changed=gaps.map((_,i)=>i+1<photos.length&&
+  (photos[i]!==previous[i]||photos[i+1]!==previous[i+1]));
+ for(let i=0;i<photos.length-1;i++){
+  if(!changed[i]||gaps[i]>=0)continue;
+  const narrow=Math.min(widths[i],widths[i+1]);
+  // Only limit an overlap that would swallow the entire narrower image.
+  if(-gaps[i]>=narrow)gaps[i]=-Math.floor(narrow*0.8);
+ }
+ // A back layer can also be covered by two separate foreground neighbors.
+ for(let i=1;i<photos.length-1;i++){
+  if(!changed[i-1]&&!changed[i])continue;
+  const rank=photos[i].layerOrder;
+  if(photos[i-1].layerOrder<rank||photos[i+1].layerOrder<rank)continue;
+  if(gaps[i-1]>=0||gaps[i]>=0||-gaps[i-1]-gaps[i]<widths[i])continue;
+  const limit=Math.floor(widths[i]*0.8);
+  const scale=limit/(-gaps[i-1]-gaps[i]);
+  gaps[i-1]=Math.ceil(gaps[i-1]*scale);
+  gaps[i]=Math.ceil(gaps[i]*scale);
+ }
+ photos.forEach((im,i)=>im.gapAfter=gaps[i]);
+}
 function moveLayer(im,target,after){
  const from=photos.indexOf(im),dest=photos.indexOf(target);
  if(from<0||dest<0||from===dest)return;
  const to=dest+Number(after)-Number(from<dest);
  if(from===to)return;
  // Preserve the relative stacking of untouched photos, even with tied legacy ranks.
+ const previous=photos.slice();
  const stack=photos.slice().sort((a,b)=>(a.layerOrder??0)-(b.layerOrder??0)).reverse();
  stack.splice(stack.indexOf(im),1);
  photos.splice(from,1);
  photos.splice(to,0,im);
  stack.splice(to,0,im);
  stack.forEach((image,i)=>image.layerOrder=stack.length-i);
+ restoreSlotGaps(previous);
  refreshPhotos();draw();persistWorkspace();
 }
 let draggedPhoto=null;
@@ -643,7 +673,7 @@ function refreshPhotos(){
    box.append(hint);
   }
   layers.forEach(im=>{
-  const row=document.createElement('div');row.className='photo-item';row.style.display='block';
+  const row=document.createElement('div');row.className='photo-item layer-row';row.style.display='block';
   const top=document.createElement('div');top.style.display='flex';top.style.alignItems='center';top.style.gap='8px';
   const thumb=document.createElement('img');thumb.src=im.src;
   const name=document.createElement('span');name.textContent=im._name||im.name||'';name.title=name.textContent;
