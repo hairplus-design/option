@@ -792,10 +792,10 @@ $('photoCenterGift').onclick=()=>setGiftAlign('center');$('photoLeftGift').oncli
 $('giftPhotos').addEventListener('change',uploadProductPhotos);
 $('giftClearPhotos').onclick=()=>{photoLoadToken++;workspaceOptionName='';photos=[];cfg.photoOffset=0;photoOffsetInput().value=0;refreshPhotos();$('giftTitle').value='';$('giftNormalLabel').value='정상가';$('giftNormal').value='';$('giftEventLabel').value='행사가';$('giftEvent').value='';enableGiftDefaults();$('giftExtraLabel').value='알림받기';$('giftExtra').value='';$('giftDiscount').value='0';draw();persistWorkspace()};
 const giftPngVariants=[
- {suffix:'01_옵션번호_가격',showNo:true, showPrice:true, extraOn:false},
- {suffix:'02_가격',         showNo:false,showPrice:true, extraOn:false},
- {suffix:'03_가격없음',     showNo:false,showPrice:false,extraOn:false},
- {suffix:'04_알림받기',     showNo:false,showPrice:true, extraOn:true}
+ {suffix:'01', showNo:true, showPrice:true, extraOn:false},
+ {suffix:'02', showNo:false,showPrice:true, extraOn:false},
+ {suffix:'03', showNo:false,showPrice:false,extraOn:false},
+ {suffix:'04', showNo:false,showPrice:true, extraOn:true}
 ];
 async function downloadGiftPngs(name,number,source){
  const title=name.trim().replace(/[\\/:*?"<>|\s]+/g,'_').slice(0,70)||'gift-set';
