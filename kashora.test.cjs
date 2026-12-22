@@ -28,12 +28,19 @@ const document={fonts:{load:async()=>{}},body:{appendChild:noop},createElement:t
 })};
 const cfg={photoPos:{x:215,y:330}},photos=[],activeTemplate='카쇼라',workspaceOptionName='',draw=noop,persistWorkspace=noop;
 class Image {naturalWidth=150;naturalHeight=200}
-const paintPhotoLayers=noop;
+let photoOrigin;
+const paintPhotoLayers=(ctx,layers,x)=>{photoOrigin=x};
 const k=eval(fs.readFileSync(__dirname+'/kashora.js','utf8')+'\nkashora');
 k.restore(null);
 assert.equal($('kDiscount'),undefined);
 assert.equal($('kNo'),undefined);
 k.render();
+cfg.photoAlign='left';
+cfg.photoPos.x=110;
+photos.push(new Image());
+k.render();
+assert.equal(photoOrigin,215-300/2);
+photos.pop();
 assert.deepEqual([canvas.width,canvas.height],[860,520]);
 for(const spec of [[0,0,430,520],[430,467,430,53],[464,405,141,36]])assert(rectangles.some(a=>String(a)===String(spec)));
 assert(texts.includes('option 08')&&texts.includes('34,900')&&texts.includes('32,900'));

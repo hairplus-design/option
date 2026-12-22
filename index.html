@@ -286,7 +286,7 @@ dialog.cloud-password-card::backdrop{background:#15223866}
   </div>
   <button type="button" id="applySelectedGift">선택 항목에 사은품 적용</button>
   </div>
-  <div class="field"><label>이미지 업로드</label><label class="upload">＋ 이미지 선택<input id="photos" type="file" accept="image/*" multiple></label><div class="align-controls"><button type="button" id="photoCenter" class="active">가운데 정렬</button><button type="button" id="photoLeft">사은품 정렬</button></div>
+  <div class="field"><label>이미지 업로드</label><label class="upload">＋ 이미지 선택<input id="photos" type="file" accept="image/*" multiple></label><div id="smartPhotoAlign" class="align-controls"><button type="button" id="photoCenter" class="active">가운데 정렬</button><button type="button" id="photoLeft">사은품 정렬</button></div>
   <label class="photo-offset"><span>좌측 여백</span><input id="photoOffset" type="number" step="1" value="0"></label>
   <div id="photoList" class="photo-list"></div></div>
   <div class="actions"><button id="download">PNG 다운로드</button><button id="saveOption" class="light">옵션 저장</button><button class="light" id="clearPhotos">초기화</button></div>
@@ -307,7 +307,7 @@ dialog.cloud-password-card::backdrop{background:#15223866}
   <div id="giftExtraFields">
    <div class="price-input-row"><div class="field"><label>알림받기</label><input id="giftExtraLabel" value="알림받기"></div><div class="field"><label>가격</label><input id="giftExtra" type="number" value="33900"></div></div>
   </div>
-  <div class="field"><label>이미지 업로드</label><label class="upload">＋ 이미지 선택<input id="giftPhotos" type="file" accept="image/*" multiple></label><div class="align-controls"><button type="button" id="photoCenterGift" class="active">가운데 정렬</button><button type="button" id="photoLeftGift">좌측 정렬</button></div>
+  <div class="field"><label>이미지 업로드</label><label class="upload">＋ 이미지 선택<input id="giftPhotos" type="file" accept="image/*" multiple></label>
   <label class="photo-offset"><span>좌측 여백</span><input id="giftPhotoOffset" type="number" step="1" value="0"></label>
   <div id="giftPhotoList" class="photo-list"></div></div>
   <div class="actions"><button id="giftDownload">PNG 다운로드</button><button id="giftSaveOption" class="light">옵션 저장</button><button class="light" id="giftClearPhotos">초기화</button></div>
@@ -585,7 +585,7 @@ function renderGift(canvas,{showNo,showPrice,extraOn},selected=null,source={cfg,
    if(i<ready.length-1)total+=Number(im.gapAfter)||0;
    return item;
   });
-  const origin=cfg.photoAlign==='left'?ix+20:ix+iw/2-total/2;
+  const origin=ix+iw/2-total/2;
   paintPhotoLayers(ctx,items,origin+(Number(cfg.photoOffset)||0),iy+ih-35);
  }
  // Discount badge
@@ -817,13 +817,15 @@ for(const id of ['photoOffset','giftPhotoOffset']){
  input.addEventListener('blur',()=>{input.value=cfg.photoOffset});
 }
 function setPhotoAlign(mode,resetCenter=false){
+ const smart=activeTemplate==='스마트스토어';
+ $('smartPhotoAlign').classList.toggle('hide',!smart);
+ if(!smart)mode='center';
  cfg.photoAlign=mode;
  if(mode==='center'&&resetCenter){
   cfg.photoPos.x=FIX.contentX+FIX.contentW/2;
   if(activeTemplate!=='선물세트')cfg.photoOffset=0;
  }
  photoOffsetInput().value=cfg.photoOffset;
- $('photoLeft').textContent=activeTemplate==='스마트스토어'?'사은품 정렬':'좌측 정렬';
  $('photoCenter').classList.toggle('active',mode==='center');
  $('photoLeft').classList.toggle('active',mode==='left');
  draw();persistWorkspace();
@@ -864,8 +866,6 @@ function updateGiftDiscount(){
  draw();persistWorkspace();
 }
 
-function setGiftAlign(mode){cfg.photoAlign=mode;$('photoCenterGift').classList.toggle('active',mode==='center');$('photoLeftGift').classList.toggle('active',mode==='left');draw();persistWorkspace()}
-$('photoCenterGift').onclick=()=>setGiftAlign('center');$('photoLeftGift').onclick=()=>setGiftAlign('left');
 $('giftPhotos').addEventListener('change',uploadProductPhotos);
 $('giftClearPhotos').onclick=()=>{photoLoadToken++;workspaceOptionName='';photos=[];cfg.photoOffset=0;photoOffsetInput().value=0;refreshPhotos();$('giftTitle').value='';$('giftNormalLabel').value='정상가';$('giftNormal').value='';$('giftEventLabel').value='행사가';$('giftEvent').value='';enableGiftDefaults();$('giftExtraLabel').value='알림받기';$('giftExtra').value='';$('giftDiscount').value='0';draw();persistWorkspace()};
 const giftPngVariants=[
@@ -1699,8 +1699,8 @@ function saveNamedOption(confirmed){
 }
 function point(e){const r=canvas.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height}}
 canvas.addEventListener('pointerdown',e=>{const q=point(e);let key=null;if(Math.abs(q.x-cfg.photoPos.x)<150&&Math.abs(q.y-cfg.photoPos.y)<130)key='photos';if(key){selected=key;drag={key,dx:q.x-(key==='photos'?cfg.photoPos.x:cfg.titlePos.x),dy:q.y-(key==='photos'?cfg.photoPos.y:cfg.titlePos.y)};canvas.setPointerCapture(e.pointerId);draw()}});
-canvas.addEventListener('pointermove',e=>{if(!drag)return;const q=point(e),pos=drag.key==='photos'?'photoPos':'titlePos';cfg[pos]={x:q.x-drag.dx,y:q.y-drag.dy};draw()});
+canvas.addEventListener('pointermove',e=>{if(!drag)return;const q=point(e),pos=drag.key==='photos'?'photoPos':'titlePos';cfg[pos]={x:activeTemplate==='카쇼라'?215:q.x-drag.dx,y:q.y-drag.dy};draw()});
 canvas.addEventListener('pointerup',()=>drag=null);canvas.addEventListener('pointercancel',()=>drag=null);
 $('download').onclick=()=>{if(activeTemplate==='카쇼라')return kashora.download();selected=null;draw();const a=document.createElement('a');a.download=currentPngFilename();a.href=canvas.toDataURL('image/png');a.click()};
 // Cloud bootstrap initializes the UI after authentication and shared data load.
-</script><script src="./kashora.js?v=8"></script><script src="./supabase-app.js?v=37"></script></body></html>
+</script><script src="./kashora.js?v=9"></script><script src="./supabase-app.js?v=37"></script></body></html>

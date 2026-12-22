@@ -284,7 +284,7 @@ const kashora = (() => {
       cursor+=w+(Number(im.gapAfter)||0);
       return {im,x,w,h};
     });
-    const origin=cfg.photoAlign==='left' ? 16-left : cfg.photoPos.x-(left+right)/2;
+    const origin=215-(left+right)/2;
     paintPhotoLayers(ctx,layers,origin+(Number(cfg.photoOffset)||0),cfg.photoPos.y+140);
     ctx.restore();
 
