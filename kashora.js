@@ -1,0 +1,236 @@
+// 카쇼라 uses the common product layers and stores gift photos as tagged assets.
+const kashora = (() => {
+  const groups = { kAll: '전구매 사은품', kTier: '금액별 사은품' };
+  const fields = ['kNo','kDiscount','kSet','kItems','kNormal','kExtra','kDeal','kCoupon','kUnit','kAll','kTier'];
+  const gifts = { kAll: [], kTier: [] };
+  const defaultColor = '#507fdb', defaultBackground = '#edf1fc';
+  let fontLoad, generation = 0;
+
+  function syncColors() {
+    $('kashoraThemeColor').value = cfg.kashoraTheme || defaultColor;
+    $('kashoraBackground').value = cfg.kashoraBackground || defaultBackground;
+  }
+  $('kashoraBackground').oninput = e => {
+    cfg.kashoraBackground = e.target.value;
+    draw(); persistWorkspace();
+  };
+
+  function toggleFields() {
+    $('kDealRow').hidden = !$('kExtra').checked;
+    for (const key of Object.keys(groups)) $(key+'Box').hidden = !$(key).checked;
+  }
+
+  function refreshGifts(key) {
+    const list = $(key+'List');
+    list.replaceChildren();
+    for (const photo of gifts[key]) {
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.title = photo.name + ' 삭제';
+      remove.setAttribute('aria-label',remove.title);
+      const img = new Image();
+      img.src = photo.src;
+      img.alt = photo.name;
+      remove.append(img);
+      remove.onclick = () => {
+        gifts[key] = gifts[key].filter(p => p !== photo);
+        refreshGifts(key); draw(); persistWorkspace();
+      };
+      list.append(remove);
+    }
+  }
+
+  function loadGift(data) {
+    const im = new Image();
+    im.crossOrigin = 'anonymous';
+    im.src = data.src;
+    return { ...data, im };
+  }
+
+  for (const key of Object.keys(groups)) {
+    $(key+'File').onchange = async e => {
+      const files = Array.from(e.target.files), version = generation;
+      e.target.value = '';
+      for (const file of files) {
+        const photo = loadGift({ name:file.name, src:URL.createObjectURL(file), kGift:key });
+        try {
+          await photo.im.decode();
+          if (generation !== version || activeTemplate !== '카쇼라') return;
+          gifts[key].push(photo);
+        } catch (_) {
+          URL.revokeObjectURL(photo.src);
+          showNotice('사은품 이미지','이미지를 열 수 없습니다.',file.name);
+        }
+      }
+      refreshGifts(key); draw(); persistWorkspace();
+    };
+  }
+
+  for (const id of fields) $(id).addEventListener('input', () => {
+    toggleFields();
+    if (['kNormal','kCoupon','kDeal','kExtra'].includes(id)) {
+      const normal = +$('kNormal').value;
+      const sale = +$($('kExtra').checked ? 'kDeal' : 'kCoupon').value;
+      $('kDiscount').value = normal && sale ? Math.max(0,Math.round((1-sale/normal)*100)) : 0;
+    }
+    draw(); persistWorkspace();
+  });
+
+  function pack(forSave) {
+    const values = {};
+    for (const id of fields) values[id] = $(id).type === 'checkbox' ? $(id).checked : $(id).value;
+    const all = photos.map(im => ({
+      name:im._name || im.name || '', src:im.src, storagePath:im._storagePath || '',
+      targetHeight:im.targetHeight, gapAfter:im.gapAfter, bottomMargin:im.bottomMargin
+    }));
+    for (const group of Object.values(gifts)) {
+      for (const {im, ...photo} of group) all.push(photo);
+    }
+    const item = { fields:values, cfg:structuredClone(cfg), photos:all, workspaceOptionName };
+    if (forSave) {
+      if (![...photos,...Object.values(gifts).flat().map(p=>p.im)].every(im=>im.naturalWidth)) {
+        throw new Error('이미지 로딩 중');
+      }
+      draw();
+      item.template = activeTemplate;
+      item.preview = canvas.toDataURL('image/png');
+      delete item.workspaceOptionName;
+    }
+    return item;
+  }
+
+  function restore(state) {
+    generation++;
+    const enabled = activeTemplate === '카쇼라';
+    $('kashoraFields').classList.toggle('hide', !enabled);
+    $('standardFields').classList.toggle('hide', enabled);
+    canvas.parentElement.classList.toggle('kashora-preview', enabled);
+    if (!enabled) return state;
+    fontLoad ??= Promise.allSettled(['italic 700 22px KSerif','500 25px KNumber','700 30px KNumber',
+      'italic 900 48px KNumber','300 20px KBarun','400 25px KBarun','700 20px KBarun']
+      .map(font => document.fonts.load(font))).then(() => { if (activeTemplate === '카쇼라') draw(); });
+    const old = state?.fields || {};
+    const values = state && !('kSet' in old) ? {
+      kSet:old.name, kItems:'', kNormal:old.normal, kDeal:old.event, kCoupon:old.finalPrice,
+      kDiscount:old.discount, kUnit:'', kAll:false, kTier:false
+    } : old;
+    for (const id of fields) {
+      const el = $(id);
+      if (el.type === 'checkbox') el.checked = values[id] ?? el.defaultChecked;
+      else el.value = values[id] ?? el.defaultValue;
+    }
+    const images = state?.photos || [];
+    const version = generation;
+    for (const key of Object.keys(groups)) {
+      gifts[key] = images.filter(p => p.kGift === key).map(loadGift);
+      for (const photo of gifts[key]) {
+        photo.im.onload = () => { if (version === generation) draw(); };
+      }
+      refreshGifts(key);
+    }
+    toggleFields();
+    if (!state) return state;
+    return {...state, photos:images.filter(p=>!p.kGift)};
+  }
+
+  function reset() {
+    restore(null);
+    for (const id of fields) {
+      if ($(id).type === 'checkbox') $(id).checked = false;
+      else $(id).value = '';
+    }
+    cfg.photoPos = {x:215,y:330};
+    cfg.photoAlign = 'center';
+    toggleFields();
+    setPhotoAlign('center',true);
+  }
+
+  function render() {
+    canvas.width = 860; canvas.height = 520;
+    const color = cfg.kashoraTheme || defaultColor;
+    const rect = (x,y,w,h,c) => {ctx.fillStyle=c;ctx.fillRect(x,y,w,h);};
+    function text(value,x,y,font,fill,max,align='left') {
+      ctx.font=font;ctx.fillStyle=fill;ctx.textAlign=align;
+      ctx.fillText(value,x,y,max);
+    }
+    const kr = (weight,size) => weight+' '+size+'px KBarun, NanumBarunGothic, sans-serif';
+    const num = (weight,size) => weight+' '+size+'px KNumber, Arial, sans-serif';
+    rect(0,0,860,520,'#fff');
+    rect(0,0,430,520,cfg.kashoraBackground || defaultBackground);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0,0,430,520); ctx.clip();
+    let cursor=0,left=0,right=0;
+    const layers = photos.filter(im=>im.naturalWidth).map(im=>{
+      const h=Math.max(20,+im.targetHeight||400), w=h*im.naturalWidth/im.naturalHeight;
+      const x=cursor;
+      left=Math.min(left,x); right=Math.max(right,x+w);
+      cursor+=w+(Number(im.gapAfter)||0);
+      return {im,x,w,h};
+    });
+    const origin=cfg.photoAlign==='left' ? 16-left : cfg.photoPos.x-(left+right)/2;
+    paintPhotoLayers(ctx,layers,origin+(Number(cfg.photoOffset)||0),cfg.photoPos.y+140);
+    ctx.restore();
+
+    const circle=(x,y,r,c)=>{ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);ctx.fillStyle=c;ctx.fill();};
+    circle(363,76,54,'white'); circle(363,76,51,color);
+    const discount=String(Math.max(0,Math.min(100,+$('kDiscount').value||0)));
+    ctx.font=num('italic 900',48);
+    const dw=Math.min(ctx.measureText(discount).width,62);
+    text(discount,363-(dw+27)/2,93,ctx.font,'white',62);
+    text('%',363+(dw-27)/2,93,num('italic 900',28),'white',27);
+
+    const visible=Object.keys(groups).filter(key=>$(key).checked);
+    const extra=visible.reduce((n,key)=>n+Math.max(0,gifts[key].length-1),0);
+    const step=extra ? Math.min(59,(390-100*visible.length-16*(visible.length-1))/extra) : 0;
+    let edge=415;
+    for (const key of visible.reverse()) {
+      const list=gifts[key], width=100+Math.max(0,list.length-1)*step;
+      const x=edge-width, y=383, brown='#4b372b';
+      ctx.save();ctx.beginPath();ctx.roundRect(x,y,width,109,10);ctx.clip();
+      rect(x,y,width,109,'white');rect(x,y,width,23,brown);
+      text(groups[key],x+width/2,y+17,kr(700,14),'white',width-8,'center');
+      const cell=(width-12)/Math.max(1,list.length);
+      list.forEach(({im},i)=>{
+        if (!im.naturalWidth) return;
+        const scale=Math.min(cell/im.naturalWidth,80/im.naturalHeight);
+        const w=im.naturalWidth*scale,h=im.naturalHeight*scale;
+        ctx.drawImage(im,x+6+cell*(i+0.5)-w/2,y+66-h/2,w,h);
+      });
+      ctx.restore();
+      ctx.strokeStyle=brown;ctx.lineWidth=1;ctx.beginPath();ctx.roundRect(x+.5,y+.5,width-1,108,10);ctx.stroke();
+      circle(x,443,10,brown);rect(x-5,442.5,10,1,'#fff');rect(x-.5,438,1,10,'#fff');
+      edge=x-16;
+    }
+
+    ctx.save();ctx.globalAlpha=0.6;
+    const no=$('kNo').value.trim();
+    if(no)text('option '+no.padStart(2,'0'),462,58,'italic 700 22px KSerif, serif',color,365);
+    ctx.restore();
+    const lines=$('kSet').value.split('\n').slice(0,2);
+    lines.forEach((line,i)=>text(line,462,114+i*32,kr(400,25),'#111',378));
+    $('kItems').value.split('\n').slice(0,lines.length===1?5:4).forEach((line,i)=>
+      text(line,462,160+(lines.length-1)*32+i*25,kr(300,20),'#444',378));
+
+    function price(label,id,y,fill,bold) {
+      const value=(+$(id).value||0).toLocaleString('ko-KR');
+      text(label,462,y,kr(bold?700:300,20),fill,144);
+      const font=num(bold?700:500,bold?30:25);
+      text(value,613,y,font,fill,198);
+      const w=Math.min(198,ctx.measureText(value).width);
+      text('원',614+w,y,kr(bold?700:300,20),fill,25);
+      if(!bold)rect(460,y-8,178+w,1,fill);
+    }
+    price('정상가','kNormal',$('kExtra').checked?308:344,'#d4d4d4',false);
+    if($('kExtra').checked)price('할인 혜택가','kDeal',344,'#a6a6a6',false);
+    price('쿠폰 적용가','kCoupon',382,'#222',true);
+    rect(464,405,141,36,color);
+    text('개당 체감가',534.5,431,kr(700,21),'#fff',130,'center');
+    const unit=(+$('kUnit').value||0).toLocaleString('ko-KR');
+    text(unit,638,434,num(700,40),color,174);
+    text('원',639+Math.min(ctx.measureText(unit).width,174),434,kr(700,28),color,30);
+    rect(430,467,430,53,color);
+    text('상품 자세히 보기',631,501,kr(400,21),'white',198,'center');
+    ctx.fillStyle='white';ctx.beginPath();ctx.moveTo(711,484);ctx.lineTo(727,493);ctx.lineTo(711,502);ctx.fill();
+  }
+  return {render,restore,pack,reset,syncColors,defaultColor,defaultBackground};
+})();
