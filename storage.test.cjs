@@ -8,7 +8,8 @@ const rows = [{id:'a',photos:[{src:path(1)}],preview_path:path(2)},
               {id:'b',gift_image_path:path(3),photos:[{src:'https://example.org/'+path(4)}]}];
 const files = Array.from({length:105},(_,i)=>({name:path(i+1).slice(7),id:i+1,
   updated_at:i===4?new Date().toISOString():'2020-01-01',metadata:{size:2000}}));
-const syncedOptions=new Map(), pending=new Map(), signedAssetCache=new Map(), photos=[],window={};
+const syncedOptions=new Map(), pending=new Map(), photos=[],window={};
+const forgetAsset=()=>{};
 const OPTIONS='options',BUCKET='assets',ready=true,writing=false,applyingGift=false;
 let prompt,notice,uploads=0,denied=false;
 const $=()=>({}),cloudMessage=()=>{},showAppDialog=p=>prompt=p,showNotice=(...m)=>notice=m;

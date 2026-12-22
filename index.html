@@ -1236,11 +1236,29 @@ function currentPngFilename(){
  }
  return 'option-image.png';
 }
+const thumbnailObserver=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
+ for(const {target,isIntersecting} of entries){
+  if(!isIntersecting||!target.isConnected)continue;
+  thumbnailObserver.unobserve(target);
+  target.loadThumbnail?.();
+ }
+},{rootMargin:'150px 0px'}):null;
+function loadThumbnailWhenVisible(target,img,item){
+ target.loadThumbnail=async()=>{
+  delete target.loadThumbnail;
+  try{
+   const src=await (window.optionStudioThumbnail?.(item)??item.preview);
+   if(target.isConnected&&src)img.src=src;
+  }catch(_){target.title='미리보기를 불러오지 못했습니다.'}
+ };
+ if(thumbnailObserver)thumbnailObserver.observe(target);
+ else target.loadThumbnail();
+}
 function savedOptionThumbnail(item,number){
  const img=document.createElement('img');
  img.alt=item.name;
  if(activeTemplate!=='선물세트'||!item.fields?.giftOptionNoToggle){
-  img.src=item.preview;
+  loadThumbnailWhenVisible(img,img,item);
   return img;
  }
  // Refresh just the number on the cached preview without fetching original photos.
@@ -1257,10 +1275,11 @@ function savedOptionThumbnail(item,number){
   context.fillRect(460,52,180,42);
   drawGiftNumber(context,number);
  };
- img.src=item.preview;
+ loadThumbnailWhenVisible(thumb,img,item);
  return thumb;
 }
 function renderSavedOptions(){
+ thumbnailObserver?.disconnect();
  const box=$('savedOptionList');box.innerHTML='';renderOptionFolders();
  const entries=savedOptionEntries();
  if(activeTemplate==='선물세트'){
@@ -1582,4 +1601,4 @@ canvas.addEventListener('pointermove',e=>{if(!drag)return;const q=point(e),pos=d
 canvas.addEventListener('pointerup',()=>drag=null);canvas.addEventListener('pointercancel',()=>drag=null);
 $('download').onclick=()=>{selected=null;draw();const a=document.createElement('a');a.download=currentPngFilename();a.href=canvas.toDataURL('image/png');a.click()};
 // Cloud bootstrap initializes the UI after authentication and shared data load.
-</script><script src="./supabase-app.js?v=35"></script></body></html>
+</script><script src="./supabase-app.js?v=36"></script></body></html>

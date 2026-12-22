@@ -29,7 +29,7 @@
   const folderPrefix = '__optionStudioFolders_v1__';
   const orderRecords = new Map();
   const syncedOptions = new Map();
-  const signedAssetCache = new Map();
+  const assetUrls = new Map();
   let ready = false;
   let syncing = false;
   let memoryOptionsValue = null;
@@ -68,36 +68,125 @@
     $('cloudUser').textContent = user.email || '로그인됨';
   }
 
-  async function signAsset(path) {
-    if (!path) return '';
-    const { data, error } = await sb.storage.from(BUCKET).createSignedUrl(path, 86400);
+  // Cache immutable content hashes only. Signed URLs change across logins.
+  const assetLoads = new Map();
+  const thumbnailLoads = new Map();
+  let assetStore = null;
+  const cacheName = userId => 'option-studio-v1-' + userId;
+  const cacheKey = path => new URL('./_option_cache/' + path, location.href).href;
+
+  async function trimStore(store) {
+    const keys = await store.keys();
+    await Promise.all(keys.slice(0, Math.max(0, keys.length - 160)).map(key => store.delete(key)));
+  }
+
+  async function openAssetStore(userId) {
+    try {
+      assetStore = await caches.open(cacheName(userId));
+      await trimStore(assetStore);
+    } catch (_) { /* Browser storage may be disabled. */ }
+  }
+
+  async function clearAssetStore() {
+    assetStore = null;
+    for (const url of assetUrls.values()) URL.revokeObjectURL(url);
+    assetUrls.clear();
+    assetLoads.clear();
+    thumbnailLoads.clear();
+    try { await caches.delete(cacheName(passwordUserId)); } catch (_) {}
+  }
+
+  function forgetAsset(path) {
+    assetUrls.delete(path);
+    thumbnailLoads.delete(path);
+    assetLoads.delete(path);
+    if (assetStore) assetStore.delete(cacheKey(path)).catch(() => {});
+  }
+
+  async function fetchAsset(path) {
+    const store = /^shared\/[a-f0-9]{64}\.[a-z0-9]+$/.test(path) ? assetStore : null;
+    if (store) {
+      try {
+        const cached = await store.match(cacheKey(path));
+        if (cached) return await cached.blob();
+      } catch (_) { /* A cache miss must not block editing. */ }
+    }
+    const { data, error } = await sb.storage.from(BUCKET).download(path);
     if (error) throw error;
-    return data.signedUrl;
+    if (store && store === assetStore && data.size <= 10 * 1024 * 1024) {
+      try {
+        await store.put(cacheKey(path), new Response(data));
+        await trimStore(store);
+      } catch (_) { /* Quota errors should not interrupt a download. */ }
+    }
+    return data;
+  }
+
+  function assetBlob(path) {
+    if (!assetLoads.has(path)) {
+      assetLoads.set(path, fetchAsset(path).finally(() => assetLoads.delete(path)));
+    }
+    return assetLoads.get(path);
+  }
+
+  async function signAsset(path) {
+    if (!path || /^(data:|blob:|https?:)/i.test(path)) return path || '';
+    if (!assetUrls.has(path)) {
+      const blob = await assetBlob(path);
+      if (!assetUrls.has(path)) assetUrls.set(path, URL.createObjectURL(blob));
+    }
+    return assetUrls.get(path);
   }
 
   async function signAssets(paths) {
-    const remotePaths = [...new Set((paths || []).filter((path) => path && !/^(data:|blob:|https?:)/i.test(path)))];
-    const signed = new Map();
-    if (!remotePaths.length) return signed;
-    const now = Date.now(), uncached = [];
-    for (const path of remotePaths) {
-      const cached = signedAssetCache.get(path);
-      if (cached && cached.expiresAt > now) signed.set(path, cached.url);
-      else uncached.push(path);
-    }
-    if (uncached.length) {
-      const { data, error } = await sb.storage.from(BUCKET).createSignedUrls(uncached, 86400);
-      if (error) throw error;
-      for (const item of data || []) {
-        if (item.error) throw new Error(item.error.message || '사진 접근 주소를 만들지 못했습니다.');
-        if (item.path && item.signedUrl) {
-          signed.set(item.path, item.signedUrl);
-          signedAssetCache.set(item.path, { url: item.signedUrl, expiresAt: now + 23 * 60 * 60 * 1000 });
-        }
-      }
-    }
-    return signed;
+    const unique = [...new Set(paths.filter(Boolean))];
+    return new Map(await Promise.all(unique.map(async path => [path, await signAsset(path)])));
   }
+
+  async function smallPreview(src) {
+    const image = new Image();
+    image.src = src;
+    await image.decode();
+    const scale = Math.min(1, 108 / image.naturalWidth, 140 / image.naturalHeight);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/webp', 0.82);
+  }
+
+  async function previewFields(fields, preview, path) {
+    const next = { ...fields };
+    delete next.__optionThumb;
+    if (path && preview?.startsWith('data:image/')) {
+      try {
+        const src = await smallPreview(preview);
+        if (src.length <= 16000) next.__optionThumb = { path, src };
+      } catch (_) { /* The full PNG remains available. */ }
+    }
+    return next;
+  }
+
+  window.optionStudioThumbnail = async item => {
+    if (item.thumbnail) return item.thumbnail;
+    const path = item.previewPath;
+    if (!path) return item.preview;
+    if (!thumbnailLoads.has(path)) {
+      // Older options have no embedded thumbnail. Derive it on first view only.
+      const load = async () => {
+        const url = URL.createObjectURL(await assetBlob(path));
+        try { return await smallPreview(url); }
+        finally { URL.revokeObjectURL(url); }
+      };
+      thumbnailLoads.set(path, load().catch(error => {
+        thumbnailLoads.delete(path);
+        throw error;
+      }));
+    }
+    return thumbnailLoads.get(path);
+  };
 
   async function uploadAsset(src, knownPath = '') {
     if (knownPath && (!src || src === knownPath)) return knownPath;
@@ -144,7 +233,7 @@
       name: item.name || '옵션',
       folder_name: item.folder || '',
       fields: {
-        ...item.fields,
+        ...await previewFields(item.fields, item.preview, previewPath),
         ...(Number.isFinite(item.sortOrder) ? { __optionStudioOrder: item.sortOrder } : {}),
         ...(item.addedAt ? { __optionStudioAddedAt: item.addedAt } : {})
       },
@@ -165,6 +254,9 @@
     const fields = { ...(row.fields || {}) };
     const sortOrder = Number(fields.__optionStudioOrder);
     const addedAt = Number(fields.__optionStudioAddedAt) || 0;
+    const thumb = fields.__optionThumb;
+    const thumbnail = thumb?.path === row.preview_path && /^data:image\/(webp|png);base64,/.test(thumb?.src) ? thumb.src : '';
+    delete fields.__optionThumb;
     delete fields.__optionStudioAddedAt;
     delete fields.__optionStudioOrder;
     return {
@@ -174,7 +266,7 @@
       smartGiftImage: '',
       smartGiftImageName: row.gift_image_name || '',
       previewPath: row.preview_path || '',
-      preview: preview ?? (row.preview_path ? await signAsset(row.preview_path) : '')
+      thumbnail, preview: preview ?? ''
     };
   }
 
@@ -329,7 +421,7 @@
           throw new Error('이미지 삭제 권한을 확인해 주세요.');
         }
       }
-      signedAssetCache.delete(path);
+      forgetAsset(path);
       cleanupPaths.delete(path);
       // A deleted option may still be open in the editor. Re-upload its pixels on save.
       for (const photo of photos) {
@@ -418,7 +510,7 @@
         const removed = new Set(data.map(file => file.name));
         for (const path of batch) {
           if (!removed.has(path)) continue;
-          signedAssetCache.delete(path);
+          forgetAsset(path);
           deleted.push(candidates.get(path));
         }
         if (batch.some(path => !removed.has(path))) throw new Error('일부 파일 삭제를 확인할 수 없습니다. 삭제 권한을 확인해 주세요.');
@@ -608,9 +700,11 @@
             smartGiftImageHeight: gift.height, smartGiftImageBottom: gift.bottom };
           const signed = await signAssets((row.photos || []).map(photo => photo.storagePath || photo.src));
           const preview = await renderGiftPreview({ ...row, fields }, gift.image, signed);
+          const previewPath = await uploadAsset(preview);
           const patch = {
-            fields, gift_image_path: path, gift_image_name: gift.name,
-            preview_path: await uploadAsset(preview)
+            fields: await previewFields(fields, preview, previewPath),
+            gift_image_path: path, gift_image_name: gift.name,
+            preview_path: previewPath
           };
           // Refuse to overwrite a newer edit made while this preview was rendering.
           const { data, error } = await sb.from(OPTIONS).update(patch)
@@ -729,6 +823,7 @@
     loginMessage('공용 옵션과 템플릿을 불러오는 중입니다.');
     try {
       originalSetItem.call(localStorage, keys.workspace, '{}');
+      await openAssetStore(user.id);
       await mergeLegacyLocalOnce();
       await loadRemote();
       ready = true;
@@ -779,6 +874,7 @@
       return;
     }
     rememberSetup(null);
+    await clearAssetStore();
     await sb.auth.signOut();
     location.reload();
   });
@@ -824,9 +920,13 @@
     if (activeTemplate === '선물세트') return downloadSavedGiftSets(entries);
     for (const { item, filename } of entries) {
       try {
-        const response = await fetch(item.preview);
-        if (!response.ok) throw new Error('이미지를 내려받지 못했습니다.');
-        const url = URL.createObjectURL(await response.blob());
+        const blob = item.previewPath
+          ? await assetBlob(item.previewPath)
+          : await fetch(item.preview).then(response => {
+              if (!response.ok) throw new Error('이미지를 내려받지 못했습니다.');
+              return response.blob();
+            });
+        const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
         a.download = filename;
@@ -916,5 +1016,8 @@
       else loginMessage('로그인 상태를 확인하지 못했습니다. 다시 로그인해 주세요.', true);
     } finally { busy(false); }
   }
+  sb.auth.onAuthStateChange(event => {
+    if (event === 'SIGNED_OUT' && assetStore) void clearAssetStore();
+  });
   bootstrapAuth();
 })();
