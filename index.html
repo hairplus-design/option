@@ -14,6 +14,7 @@
 .canvaswrap.kashora-preview{width:min(100%,876px,calc((100cqh - 16px) * 860 / 520 + 16px))}
 #smartGiftImageList:empty,#smartGiftToggleWrap:has(#smartGiftControls.hide) + #applySelectedGift{display:none}
 #smartGiftAdjustments{margin:8px 0 0}
+.checkbox-title{position:relative;top:-3px}
 #kashoraFields input[type=checkbox]{width:auto;margin:0 6px 0 0;vertical-align:middle}
 .k-gifts{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:0 0 14px}
 #kashoraFields .k-gifts>div>label>input[type=checkbox]{margin-right:7px;vertical-align:baseline}
@@ -223,8 +224,8 @@ dialog.cloud-password-card::backdrop{background:#15223866}
   
   <div id="kashoraFields" class="hide">
    <div class="price-input-row">
-    <div class="field"><label><input id="kShowNo" type="checkbox" checked>옵션번호 표시</label></div>
-    <div class="field"><label><input id="kShowDetail" type="checkbox" checked>상품 자세히 보기 표시</label></div>
+    <div class="field"><label><input id="kShowNo" type="checkbox" checked><span class="checkbox-title">옵션번호 표시</span></label></div>
+    <div class="field"><label><input id="kShowDetail" type="checkbox" checked><span class="checkbox-title">상품 자세히 보기 표시</span></label></div>
    </div>
    <div class="field"><label for="kSet">옵션명</label><textarea id="kSet" rows="2">[사은품증정] 단백질 본드 트리트먼트 1+1</textarea></div>
    <div class="field"><label for="kItems">제품명</label><textarea id="kItems" rows="3">단백질 본드 트리트먼트 700ml 2개</textarea></div>
@@ -232,7 +233,7 @@ dialog.cloud-password-card::backdrop{background:#15223866}
     <div class="field"><label for="kNormalLabel">정상가</label><input id="kNormalLabel" type="text" value="정상가"></div>
     <div class="field"><label for="kNormal">가격</label><input id="kNormal" type="number" min="0" value="99600"></div>
    </div>
-   <div class="field"><label><input id="kExtra" type="checkbox" checked>가격 추가</label></div>
+   <div class="field"><label><input id="kExtra" type="checkbox" checked><span class="checkbox-title">가격 추가</span></label></div>
    <div id="kDealRow">
    <div class="price-input-row">
     <div class="field"><label for="kDealLabel">행사가</label><input id="kDealLabel" type="text" value="할인 혜택가"></div>
@@ -248,11 +249,11 @@ dialog.cloud-password-card::backdrop{background:#15223866}
     <div class="field"><label for="kUnit">가격</label><input id="kUnit" type="number" min="0" value="16450"></div>
    </div>
    <div class="k-gifts">
-    <div><label><input id="kAll" type="checkbox" checked>전구매 사은품</label>
+    <div><label><input id="kAll" type="checkbox" checked><span class="checkbox-title">전구매 사은품</span></label>
      <div id="kAllBox"><label class="upload">＋ 이미지 추가<input id="kAllFile" type="file" accept="image/*" multiple></label><div class="k-files" id="kAllList"></div>
      </div>
     </div>
-    <div><label><input id="kTier" type="checkbox" checked>금액별 사은품</label>
+    <div><label><input id="kTier" type="checkbox" checked><span class="checkbox-title">금액별 사은품</span></label>
      <div id="kTierBox"><label class="upload">＋ 이미지 추가<input id="kTierFile" type="file" accept="image/*" multiple></label><div class="k-files" id="kTierList"></div>
       <div class="field"><label for="kTierHeight">높이</label><input id="kTierHeight" type="number" min="1" value="80"></div>
       <div class="field"><label for="kTierBottom">하단 여백</label><input id="kTierBottom" type="number" value="0"></div>
@@ -262,19 +263,19 @@ dialog.cloud-password-card::backdrop{background:#15223866}
    <button type="button" id="applyKashoraGift">선택 항목에 사은품 적용</button>
   </div>
   <div id="standardFields">
-  <div class="field gift-option-row"><label id="naverExclusiveLabel"><input id="naverExclusiveToggle" type="checkbox" style="width:auto;margin-right:7px">네이버 단독</label></div>
+  <div class="field gift-option-row"><label id="naverExclusiveLabel"><input id="naverExclusiveToggle" type="checkbox" style="width:auto;margin-right:7px"><span class="checkbox-title">네이버 단독</span></label></div>
   <div class="field"><label>제품명</label><textarea id="name" rows="2">단백질본드 트리트먼트 700ml
 + 단백질본드 샴푸 50mlx3</textarea></div>
   <div class="price-input-row"><div class="field"><label>정상가</label><input id="normalLabel" value="정상가"></div><div class="field"><label>가격</label><input id="normal" type="number" value="36600"></div></div>
   <div class="price-input-row"><div class="field"><label>행사가</label><input id="eventLabel" value="행사가"></div><div class="field"><label>가격</label><input id="event" type="number" value="19900"></div></div>
   <div class="price-input-row"><div class="field"><label>최종혜택가</label><input id="finalLabel" value="최종혜택가(알림받기)"></div><div class="field"><label>가격</label><input id="finalPrice" type="number" value="18900"></div></div>
-  <div class="field" id="extraRowToggleWrap"><label><input id="extraRowToggle" type="checkbox" style="width:auto;margin-right:7px">가격 추가</label></div>
+  <div class="field" id="extraRowToggleWrap"><label><input id="extraRowToggle" type="checkbox" style="width:auto;margin-right:7px"><span class="checkbox-title">가격 추가</span></label></div>
   <div class="price-input-row hide" id="extraRowInputs"><div class="field"><label>추가 타이틀</label><input id="extraLabel" value=""></div><div class="field"><label>가격</label><input id="extraPrice" type="number" value=""></div></div>
   <div class="field"><label>할인율 (%)</label><input id="discount" type="number" min="0" max="100" value="48"></div>
   <div class="field"><label>뱃지 추가</label><select id="lowerBadge"><option value="N배송" selected>N배송</option><option value="슈퍼적립">슈퍼적립</option><option value="오늘끝딜">오늘끝딜</option><option value="없음">없음</option></select></div>
   <div id="smartGiftToggleWrap" class="k-gifts">
    <div>
-    <label><input id="smartGiftToggle" type="checkbox" style="width:auto;margin-right:7px">사은품 표시</label>
+    <label><input id="smartGiftToggle" type="checkbox" style="width:auto;margin-right:7px"><span class="checkbox-title">사은품 표시</span></label>
     <div id="smartGiftControls" class="hide">
      <label class="upload">＋ 이미지 추가<input id="smartGiftImageFile" type="file" accept="image/*"></label>
      <div id="smartGiftImageName" hidden>이미지가 선택되지 않았어요.</div>
@@ -291,7 +292,7 @@ dialog.cloud-password-card::backdrop{background:#15223866}
   <div class="actions"><button id="download">PNG 다운로드</button><button id="saveOption" class="light">옵션 저장</button><button class="light" id="clearPhotos">초기화</button></div>
  </div>
  <div id="giftPane" class="pane hide">
-  <div class="field gift-option-row"><label><input id="giftOptionNoToggle" type="checkbox" checked style="width:auto;margin-right:7px">옵션번호 표시</label></div>
+  <div class="field gift-option-row"><label><input id="giftOptionNoToggle" type="checkbox" checked style="width:auto;margin-right:7px"><span class="checkbox-title">옵션번호 표시</span></label></div>
   <div class="field"><label>옵션명</label><textarea id="giftTitle" rows="2">극손상모 단백질 영양
 클리닉 선물세트</textarea></div>
   <div class="field"><label>구성품</label><textarea id="giftContents" rows="4">단백질 본드 샴푸 1000ml
@@ -299,10 +300,10 @@ dialog.cloud-password-card::backdrop{background:#15223866}
 단백질 본드 앰플 15ml 4개</textarea></div>
   <input id="giftDiscount" type="hidden" value="73">
   <div class="field"><label>기프트 뱃지</label><select id="giftIcon"><option value="box" data-src="./assets/gift-box.png">선물상자</option><option value="bag" data-src="./assets/gift-bag.png">쇼핑백</option><option value="purpleBloom" data-src="./assets/gift-purple-bloom.png">퍼플 블룸 선물상자</option></select></div>
-  <div class="field"><label><input id="giftPriceToggle" type="checkbox" checked style="width:auto;margin-right:7px">가격 표시</label></div>
+  <div class="field"><label><input id="giftPriceToggle" type="checkbox" checked style="width:auto;margin-right:7px"><span class="checkbox-title">가격 표시</span></label></div>
   <div class="price-input-row"><div class="field"><label>정상가</label><input id="giftNormalLabel" value="정상가"></div><div class="field"><label>가격</label><input id="giftNormal" type="number" value="130800"></div></div>
   <div class="price-input-row"><div class="field"><label>행사가</label><input id="giftEventLabel" value="행사가"></div><div class="field"><label>가격</label><input id="giftEvent" type="number" value="34900"></div></div>
-  <div class="field"><label><input id="giftExtraToggle" type="checkbox" checked style="width:auto;margin-right:7px">알림받기</label></div>
+  <div class="field"><label><input id="giftExtraToggle" type="checkbox" checked style="width:auto;margin-right:7px"><span class="checkbox-title">알림받기</span></label></div>
   <div id="giftExtraFields">
    <div class="price-input-row"><div class="field"><label>알림받기</label><input id="giftExtraLabel" value="알림받기"></div><div class="field"><label>가격</label><input id="giftExtra" type="number" value="33900"></div></div>
   </div>
@@ -318,14 +319,14 @@ dialog.cloud-password-card::backdrop{background:#15223866}
    <div class="field">
     <div class="theme-heading">
      <label for="themeColor">메인 컬러</label>
-     <label><input id="themeBackground" type="checkbox">배경색 추가</label>
+     <label><input id="themeBackground" type="checkbox"><span class="checkbox-title">배경색 추가</span></label>
     </div>
     <input id="themeColor" type="color" value="#7eaff1">
    </div>
    <div id="backgroundColorField" class="field hide">
     <div class="theme-heading">
      <label for="backgroundColor">배경 컬러</label>
-     <label><input id="linkBackgroundColor" type="checkbox" checked>메인 컬러 연동</label>
+     <label><input id="linkBackgroundColor" type="checkbox" checked><span class="checkbox-title">메인 컬러 연동</span></label>
     </div>
     <input id="backgroundColor" type="color" value="#7eaff1">
    </div>
