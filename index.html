@@ -17,7 +17,7 @@
 
 .checkbox-title{position:relative;top:-3px}
 #productPane input[type=checkbox],#giftPane input[type=checkbox]{width:auto;margin-right:7px}
-.k-gifts{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:0 0 14px}
+.k-gifts{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:12px 0 14px}
 .k-gifts>div{border:1px solid #dfe6f1;border-radius:8px;padding:10px;min-width:0}
 .k-gifts .field{margin:10px 0 0}
 .k-gifts .field label{font-size:11px}
@@ -64,7 +64,7 @@ textarea{resize:none}input[type=color]{height:38px;padding:3px}.upload{display:b
 .layer-before{box-shadow:0 -3px #427aca}
 .layer-after{box-shadow:0 3px #427aca}
 .photo-list{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin-top:8px}
-.photo-item{min-width:0;display:flex;align-items:center;gap:8px;border:1px solid #e6eaf0;border-radius:8px;padding:6px;font-size:11px}.photo-item img{width:40px;height:40px;object-fit:contain;background:#f4f6f9;border-radius:5px}.photo-item span{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.photo-item img,.photo-item button{flex:none}.photo-item button{white-space:nowrap;border:0;border-radius:5px;background:#fff0f0;color:#b33;padding:6px;cursor:pointer}.photo-item button.clone,.photo-item button.replace{background:#eef5ff;color:#24518b}.gift-option-row{display:flex;align-items:center;gap:12px}.gift-option-row>label{flex:1;margin:0}.k-gifts>div>label{margin:0}.photo-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:6px}.photo-controls label,.photo-controls input{min-width:0}.photo-controls label{font-size:10px;color:#68758a}.photo-controls input{padding:5px;font-size:11px}.field .photo-offset{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}.photo-offset input{width:84px}
+.photo-item{min-width:0;display:flex;align-items:center;gap:8px;border:1px solid #e6eaf0;border-radius:8px;padding:6px;font-size:11px}.photo-item img{width:40px;height:40px;object-fit:contain;background:#f4f6f9;border-radius:5px}.photo-item span{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.photo-item img,.photo-item button{flex:none}.photo-item button{white-space:nowrap;border:0;border-radius:5px;background:#fff0f0;color:#b33;padding:6px;cursor:pointer}.photo-item button.clone,.photo-item button.replace{background:#eef5ff;color:#24518b}.gift-option-row{display:flex;align-items:center;gap:12px}.gift-option-row>label{flex:1;margin:0}.k-gifts>div>label{margin:0}.photo-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:6px}.photo-controls label,.photo-controls input{min-width:0}.photo-controls label{font-size:10px;color:#68758a}.photo-controls input{padding:5px;font-size:11px}.field .photo-offset{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0}.photo-offset input{width:84px}
 .align-controls{display:flex;gap:6px;margin:8px 0}.align-controls button{flex:1;border:1px solid #dfe4ec;border-radius:7px;padding:8px;background:#fff;color:#344054;font-size:12px;cursor:pointer}.align-controls button.active{background:#263449;color:#fff;border-color:#263449}
 .preview{display:flex;flex-direction:column;align-items:center}.previewhead{width:100%;font-size:13px;font-weight:700;margin-bottom:12px}.previewhead small{float:right;color:#8993a2;font-size:10px;font-weight:400}
 .preview-stage{flex:1;min-height:0;width:100%;container-type:size;display:grid;place-items:center}
@@ -294,7 +294,7 @@ dialog.cloud-password-card::backdrop{background:#15223866}
  <div id="giftPane" class="pane hide">
   <div class="field gift-option-row"><label><input id="giftOptionNoToggle" type="checkbox" checked><span class="checkbox-title">옵션번호 표시</span></label></div>
   <div class="field"><label>옵션명</label><textarea id="giftTitle" rows="2">옵션명</textarea></div>
-  <div class="field"><label>구성품</label><textarea id="giftContents" rows="4">구성품</textarea></div>
+  <div class="field"><label>구성품</label><textarea id="giftContents" rows="3">구성품</textarea></div>
   <input id="giftDiscount" type="hidden" value="0">
   <div class="field"><label>기프트 뱃지</label><select id="giftIcon"><option value="box" data-src="./assets/gift-box.png">선물상자</option><option value="bag" data-src="./assets/gift-bag.png">쇼핑백</option><option value="purpleBloom" data-src="./assets/gift-purple-bloom.png">퍼플 블룸 선물상자</option></select></div>
   <div class="field"><label><input id="giftPriceToggle" type="checkbox" checked><span class="checkbox-title">가격 표시</span></label></div>
