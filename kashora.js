@@ -168,10 +168,7 @@ const kashora = (() => {
 
   function reset() {
     restore(null);
-    for (const id of fields) {
-      if ($(id).type === 'checkbox') $(id).checked = id==='kShowNo' || id==='kShowDetail';
-      else $(id).value = priceLabels.includes(id) ? $(id).defaultValue : '';
-    }
+    $('kExtra').checked=false;
     cfg.photoPos = {x:215,y:330};
     cfg.photoAlign = 'center';
     toggleFields();

@@ -31,7 +31,25 @@ class Image {naturalWidth=150;naturalHeight=200}
 let photoOrigin;
 const paintPhotoLayers=(ctx,layers,x)=>{photoOrigin=x};
 const k=eval(fs.readFileSync(__dirname+'/kashora.js','utf8')+'\nkashora');
+const setPhotoAlign=noop;
 k.restore(null);
+assert.equal($('kTier').checked,false);
+$('kTier').checked=true;
+$('kAll').checked=false;
+$('kItems').value='test';
+$('kNormal').value='1234';
+k.reset();
+assert.equal($('kSet').value,'옵션명');
+assert.equal($('kItems').value,'구성품');
+assert.equal($('kAll').checked,true);
+assert.equal($('kTier').checked,false);
+assert.equal($('kTierBox').hidden,true);
+k.restore(null);
+for(const [id,value] of Object.entries({kNormal:'99600',kDeal:'34900',kCoupon:'32900',kUnit:'16450'})){
+ assert.equal($(id).value,'0');
+ $(id).value=value;
+}
+$('kTier').checked=true;
 assert.equal($('kDiscount'),undefined);
 assert.equal($('kNo'),undefined);
 k.render();
