@@ -157,10 +157,12 @@
     return canvas.toDataURL('image/webp', 0.82);
   }
 
-  async function previewFields(fields, preview, path) {
+  async function previewFields(fields, preview, path, thumbnail = '') {
     const next = { ...fields };
     delete next.__optionThumb;
-    if (path && preview?.startsWith('data:image/')) {
+    if (path && !preview && thumbnail && thumbnail.length <= 16000) {
+      next.__optionThumb = { path, src: thumbnail };
+    } else if (path && preview?.startsWith('data:image/')) {
       try {
         const src = await smallPreview(preview);
         if (src.length <= 16000) next.__optionThumb = { path, src };
@@ -233,7 +235,7 @@
       name: item.name || '옵션',
       folder_name: item.folder || '',
       fields: {
-        ...await previewFields(item.fields, item.preview, previewPath),
+        ...await previewFields(item.fields, item.preview, previewPath, item.thumbnail),
         ...(Number.isFinite(item.sortOrder) ? { __optionStudioOrder: item.sortOrder } : {}),
         ...(item.addedAt ? { __optionStudioAddedAt: item.addedAt } : {})
       },
