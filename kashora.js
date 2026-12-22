@@ -1,7 +1,8 @@
 // 카쇼라 uses the common product layers and stores gift photos as tagged assets.
 const kashora = (() => {
   const groups = { kAll: '전구매 사은품', kTier: '금액별 사은품' };
-  const fields = ['kShowNo','kShowDetail','kSet','kItems','kNormal','kExtra','kDeal','kCoupon','kUnit','kAll','kTier'];
+  const priceLabels = ['kNormalLabel','kDealLabel','kCouponLabel','kUnitLabel'];
+  const fields = ['kShowNo','kShowDetail','kSet','kItems','kNormal','kExtra','kDeal','kCoupon','kUnit','kAll','kTier',...priceLabels];
   const gifts = { kAll: [], kTier: [] };
   const defaultColor = '#507fdb', defaultBackground = '#edf1fc';
   let fontLoad, generation = 0;
@@ -138,7 +139,7 @@ const kashora = (() => {
     restore(null);
     for (const id of fields) {
       if ($(id).type === 'checkbox') $(id).checked = id==='kShowNo' || id==='kShowDetail';
-      else $(id).value = '';
+      else $(id).value = priceLabels.includes(id) ? $(id).defaultValue : '';
     }
     cfg.photoPos = {x:215,y:330};
     cfg.photoAlign = 'center';
@@ -296,9 +297,10 @@ const kashora = (() => {
     (values.kItems||'').split('\n').slice(0,lines.length===1?5:4).forEach((line,i)=>
       text(line,462,titleY+46+(lines.length-1)*32+i*25,kr(300,20),'#444',378));
 
-    function price(label,id,y,fill,bold) {
+    const labelFor = id => values[id+'Label'] ?? $(id+'Label').defaultValue;
+    function price(id,y,fill,bold) {
       const value=(+values[id]||0).toLocaleString('ko-KR');
-      text(label,462,y,kr(bold?700:300,20),fill,144);
+      text(labelFor(id),462,y,kr(bold?700:300,20),fill,144);
       const font=num(bold?700:500,bold?30:25);
       text(value,613,y,font,fill,198);
       const w=Math.min(198,ctx.measureText(value).width);
@@ -308,11 +310,11 @@ const kashora = (() => {
     // Align the bottom of the 36px unit price box with the gift boxes at y=492.
     ctx.save();
     if(!showDetail)ctx.translate(0,492-(405+36));
-    price('정상가','kNormal',values.kExtra?308:344,'#d4d4d4',false);
-    if(values.kExtra)price('할인 혜택가','kDeal',344,'#a6a6a6',false);
-    price('쿠폰 적용가','kCoupon',382,'#222',true);
+    price('kNormal',values.kExtra?308:344,'#d4d4d4',false);
+    if(values.kExtra)price('kDeal',344,'#a6a6a6',false);
+    price('kCoupon',382,'#222',true);
     rect(464,405,141,36,color);
-    text('개당 체감가',534.5,431,kr(700,21),'#fff',130,'center');
+    text(labelFor('kUnit'),534.5,431,kr(700,21),'#fff',130,'center');
     const unit=(+values.kUnit||0).toLocaleString('ko-KR');
     text(unit,638,434,num(700,40),color,174);
     text('원',639+Math.min(ctx.measureText(unit).width,174),434,kr(700,28),color,30);

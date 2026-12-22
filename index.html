@@ -219,12 +219,24 @@ dialog.cloud-password-card::backdrop{background:#15223866}
    </div>
    <div class="field"><label for="kSet">세트명</label><textarea id="kSet" rows="2">[사은품증정] 단백질 본드 트리트먼트 1+1</textarea></div>
    <div class="field"><label for="kItems">제품명</label><textarea id="kItems" rows="3">단백질 본드 트리트먼트 700ml 2개</textarea></div>
-   <div class="field"><label for="kNormal">정상가 (원)</label><input id="kNormal" type="number" min="0" value="99600"></div>
-   <div class="field"><label><input id="kExtra" type="checkbox" checked>가격 추가</label></div>
-   <div class="field" id="kDealRow"><label for="kDeal">할인 혜택가 (원)</label><input id="kDeal" type="number" min="0" value="34900"></div>
    <div class="price-input-row">
-    <div class="field"><label for="kCoupon">쿠폰 적용가 (원)</label><input id="kCoupon" type="number" min="0" value="32900"></div>
-    <div class="field"><label for="kUnit">개당 체감가 (원)</label><input id="kUnit" type="number" min="0" value="16450"></div>
+    <div class="field"><label for="kNormalLabel">정상가 타이틀</label><input id="kNormalLabel" type="text" value="정상가"></div>
+    <div class="field"><label for="kNormal">정상가 가격 (원)</label><input id="kNormal" type="number" min="0" value="99600"></div>
+   </div>
+   <div class="field"><label><input id="kExtra" type="checkbox" checked>가격 추가</label></div>
+   <div id="kDealRow">
+   <div class="price-input-row">
+    <div class="field"><label for="kDealLabel">할인 혜택가 타이틀</label><input id="kDealLabel" type="text" value="할인 혜택가"></div>
+    <div class="field"><label for="kDeal">할인 혜택가 가격 (원)</label><input id="kDeal" type="number" min="0" value="34900"></div>
+   </div>
+   </div>
+   <div class="price-input-row">
+    <div class="field"><label for="kCouponLabel">쿠폰 적용가 타이틀</label><input id="kCouponLabel" type="text" value="쿠폰 적용가"></div>
+    <div class="field"><label for="kCoupon">쿠폰 적용가 가격 (원)</label><input id="kCoupon" type="number" min="0" value="32900"></div>
+   </div>
+   <div class="price-input-row">
+    <div class="field"><label for="kUnitLabel">개당 체감가 타이틀</label><input id="kUnitLabel" type="text" value="개당 체감가"></div>
+    <div class="field"><label for="kUnit">개당 체감가 가격 (원)</label><input id="kUnit" type="number" min="0" value="16450"></div>
    </div>
    <div class="k-gifts">
     <div><label><input id="kAll" type="checkbox" checked>전구매 사은품</label>
@@ -1677,4 +1689,4 @@ canvas.addEventListener('pointermove',e=>{if(!drag)return;const q=point(e),pos=d
 canvas.addEventListener('pointerup',()=>drag=null);canvas.addEventListener('pointercancel',()=>drag=null);
 $('download').onclick=()=>{if(activeTemplate==='카쇼라')return kashora.download();selected=null;draw();const a=document.createElement('a');a.download=currentPngFilename();a.href=canvas.toDataURL('image/png');a.click()};
 // Cloud bootstrap initializes the UI after authentication and shared data load.
-</script><script src="./kashora.js?v=3"></script><script src="./supabase-app.js?v=37"></script></body></html>
+</script><script src="./kashora.js?v=4"></script><script src="./supabase-app.js?v=37"></script></body></html>
