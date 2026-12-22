@@ -677,18 +677,27 @@
     }
     applyingGift = true;
     const failed = [], saved = new Map();
+    const isKashora = gift.template === '카쇼라';
+    const template = isKashora ? '카쇼라' : '스마트스토어';
     try {
       // Read the latest products. Never copy the open editor's product, price or layout.
       const rows = new Map();
       for (let i = 0; i < targets.length; i += 40) {
         const ids = targets.slice(i, i + 40).map(item => item.id);
         const { data, error } = await sb.from(OPTIONS).select('*')
-          .eq('template_key', '스마트스토어').in('id', ids);
+          .eq('template_key', template).in('id', ids);
         if (error) throw new Error('선택한 옵션을 불러오지 못했습니다. 연결을 확인해 주세요.');
         for (const row of data) rows.set(row.id, row);
       }
-      await ensureOrder('스마트스토어');
-      const path = await uploadAsset(gift.src, gift.path);
+      await ensureOrder(template);
+      const uploads = [];
+      if (isKashora) {
+        for (const image of gift.images) {
+          const path = await uploadAsset(image.src, image.storagePath);
+          uploads.push({ ...image, storagePath: path, src: path });
+        }
+      }
+      const path = isKashora ? null : await uploadAsset(gift.src, gift.path);
       await document.fonts.ready;
       for (const item of targets) {
         try {
@@ -696,22 +705,30 @@
           if (!row || row.name !== item.name || (row.folder_name || '') !== (item.folder || '')) {
             throw new Error('선택한 옵션이 변경되었습니다.');
           }
-          const fields = { ...row.fields, smartGiftToggle: true,
-            smartGiftImageHeight: gift.height, smartGiftImageBottom: gift.bottom };
-          const signed = await signAssets((row.photos || []).map(photo => photo.storagePath || photo.src));
-          const preview = await renderGiftPreview({ ...row, fields }, gift.image, signed);
+          let changes, preview;
+          if (isKashora) {
+            changes = kashora.mergeGifts(row, gift, uploads);
+            preview = await kashora.preview({ ...row, ...changes }, gift.numbers.get(row.name) || '01');
+          } else {
+            const fields = { ...row.fields, smartGiftToggle: true,
+              smartGiftImageHeight: gift.height, smartGiftImageBottom: gift.bottom };
+            changes = { fields, gift_image_path: path, gift_image_name: gift.name };
+            const signed = await signAssets((row.photos || []).map(photo => photo.storagePath || photo.src));
+            preview = await renderGiftPreview({ ...row, fields }, gift.image, signed);
+          }
           const previewPath = await uploadAsset(preview);
           const patch = {
-            fields: await previewFields(fields, preview, previewPath),
-            gift_image_path: path, gift_image_name: gift.name,
+            ...changes,
+            fields: await previewFields(changes.fields, preview, previewPath),
             preview_path: previewPath
           };
           // Refuse to overwrite a newer edit made while this preview was rendering.
           const { data, error } = await sb.from(OPTIONS).update(patch)
             .eq('id', row.id).eq('updated_at', row.updated_at).select('*').single();
           if (error) throw error;
-          for (const old of [row.gift_image_path, row.preview_path]) {
-            if (optionPaths(row).includes(old)) cleanupPaths.add(old);
+          const retained = new Set(optionPaths(data));
+          for (const old of optionPaths(row)) {
+            if (!retained.has(old)) cleanupPaths.add(old);
           }
           const updated = await localOption(data, preview);
           saved.set(item.id, updated);
@@ -917,6 +934,7 @@
   $('downloadSelectedOptions').onclick = async () => {
     const entries = selectedOptionEntries();
     if (!entries.length) return showNotice('선택 항목 저장','저장할 옵션 이미지를 선택하세요.');
+    if (activeTemplate === '카쇼라') return kashora.download(entries);
     if (activeTemplate === '선물세트') return downloadSavedGiftSets(entries);
     for (const { item, filename } of entries) {
       try {

@@ -1,7 +1,7 @@
 // 카쇼라 uses the common product layers and stores gift photos as tagged assets.
 const kashora = (() => {
   const groups = { kAll: '전구매 사은품', kTier: '금액별 사은품' };
-  const fields = ['kNo','kDiscount','kSet','kItems','kNormal','kExtra','kDeal','kCoupon','kUnit','kAll','kTier'];
+  const fields = ['kShowNo','kShowDetail','kSet','kItems','kNormal','kExtra','kDeal','kCoupon','kUnit','kAll','kTier'];
   const gifts = { kAll: [], kTier: [] };
   const defaultColor = '#507fdb', defaultBackground = '#edf1fc';
   let fontLoad, generation = 0;
@@ -68,18 +68,17 @@ const kashora = (() => {
 
   for (const id of fields) $(id).addEventListener('input', () => {
     toggleFields();
-    const saleId = $('kExtra').checked ? 'kDeal' : 'kCoupon';
-    if (id === 'kNormal' || id === saleId) {
-      const normal = +$('kNormal').value;
-      const sale = +$(saleId).value;
-      $('kDiscount').value = normal && sale ? Math.max(0,Math.round((1-sale/normal)*100)) : 0;
-    }
     draw(); persistWorkspace();
   });
 
-  function pack(forSave) {
+  function readFields() {
     const values = {};
     for (const id of fields) values[id] = $(id).type === 'checkbox' ? $(id).checked : $(id).value;
+    return values;
+  }
+
+  function pack(forSave, number=currentGiftNumber()) {
+    const values = readFields();
     const all = photos.map(im => ({
       name:im._name || im.name || '', src:im.src, storagePath:im._storagePath || '',
       targetHeight:im.targetHeight, gapAfter:im.gapAfter, bottomMargin:im.bottomMargin
@@ -92,9 +91,10 @@ const kashora = (() => {
       if (![...photos,...Object.values(gifts).flat().map(p=>p.im)].every(im=>im.naturalWidth)) {
         throw new Error('이미지 로딩 중');
       }
-      draw();
+      const output=document.createElement('canvas');
+      renderTo(output,{cfg,photos,gifts,values},number);
       item.template = activeTemplate;
-      item.preview = canvas.toDataURL('image/png');
+      item.preview = output.toDataURL('image/png');
       delete item.workspaceOptionName;
     }
     return item;
@@ -113,7 +113,7 @@ const kashora = (() => {
     const old = state?.fields || {};
     const values = state && !('kSet' in old) ? {
       kSet:old.name, kItems:'', kNormal:old.normal, kDeal:old.event, kCoupon:old.finalPrice,
-      kDiscount:old.discount, kUnit:'', kAll:false, kTier:false
+      kUnit:'', kAll:false, kTier:false
     } : old;
     for (const id of fields) {
       const el = $(id);
@@ -137,7 +137,7 @@ const kashora = (() => {
   function reset() {
     restore(null);
     for (const id of fields) {
-      if ($(id).type === 'checkbox') $(id).checked = false;
+      if ($(id).type === 'checkbox') $(id).checked = id==='kShowNo' || id==='kShowDetail';
       else $(id).value = '';
     }
     cfg.photoPos = {x:215,y:330};
@@ -146,7 +146,91 @@ const kashora = (() => {
     setPhotoAlign('center',true);
   }
 
+  function drawNumber(context,number,color=defaultColor) {
+    context.save();
+    context.globalAlpha=0.6;
+    context.fillStyle=color;
+    context.textAlign='left';
+    context.font='italic 700 22px KSerif, serif';
+    context.fillText('option '+number,462,58,365);
+    context.restore();
+  }
+
   function render() {
+    renderTo(canvas,{cfg,photos,gifts,values:readFields()},currentGiftNumber());
+  }
+
+  function batchGift() {
+    const keys=Object.keys(groups).filter(key=>$(key).checked && gifts[key].length);
+    if (!keys.length) return null;
+    const images=keys.flatMap(key=>gifts[key].map(({im,...photo})=>photo));
+    return { template:'카쇼라', keys, images, src:images[0].src,
+      name:keys.map(key=>groups[key]+' '+gifts[key].length+'개').join(' · '),
+      numbers:new Map(giftNumbers) };
+  }
+
+  function mergeGifts(row,gift,uploads) {
+    const fields={...row.fields};
+    for (const key of gift.keys) fields[key]=true;
+    const photos=(row.photos||[]).filter(photo=>!gift.keys.includes(photo.kGift));
+    return {fields,photos:[...photos,...uploads]};
+  }
+
+  async function savedSource(item) {
+    const images=(item.photos||[]).map(photo=>/^(blob:|data:)/i.test(photo.src)
+      ? {...photo,storagePath:''} : photo);
+    const signed=await window.optionStudioSignAssets(images.map(p=>p.storagePath||p.src));
+    const decoded=await decodeOptionPhotos(images,signed);
+    const source={cfg:item.cfg||item.config,photos:[],gifts:{kAll:[],kTier:[]},values:item.fields};
+    decoded.forEach((im,i)=>{
+      const key=images[i].kGift;
+      if (Object.hasOwn(groups,key)) source.gifts[key].push({im});
+      else source.photos.push(im);
+    });
+    return source;
+  }
+
+  async function preview(row,number) {
+    const output=document.createElement('canvas');
+    const source=await savedSource(row);
+    await fontLoad;
+    renderTo(output,source,number);
+    return output.toDataURL('image/png');
+  }
+
+  async function download(entries) {
+    const button=$(entries?'downloadSelectedOptions':'download');
+    if (button.disabled) return;
+    const jobs=entries||[{number:currentGiftNumber(),item:{...pack(false),name:workspaceOptionName||$('kSet').value}}];
+    const failed=[];
+    button.disabled=true;
+    try {
+      await fontLoad;
+      for (const {item,number} of jobs) {
+        try {
+          const source=await savedSource(item);
+          const title=(item.name||'kashora').trim().replace(/[\\/:*?"<>|\s]+/g,'_').slice(0,70)||'kashora';
+          const output=document.createElement('canvas');
+          for (const show of [true,false]) {
+            renderTo(output,source,number,show,show);
+            const a=document.createElement('a');
+            a.download=number+'_'+title+(show?'_01.png':'_02.png');
+            a.href=output.toDataURL('image/png');
+            document.body.appendChild(a);
+            a.click();a.remove();
+            await new Promise(resolve=>setTimeout(resolve,250));
+          }
+        } catch (error) {
+          console.error(error);
+          failed.push(item.name||number);
+        }
+      }
+    } finally { button.disabled=false; }
+    if (failed.length) showNotice('PNG 다운로드 실패','이미지를 확인해 주세요.',failed.join(', '));
+  }
+
+  function renderTo(canvas,{cfg,photos,gifts,values},number,showNo=values.kShowNo!==false,showDetail=values.kShowDetail!==false) {
+    const ctx=canvas.getContext('2d');
     canvas.width = 860; canvas.height = 520;
     const color = cfg.kashoraTheme || defaultColor;
     const rect = (x,y,w,h,c) => {ctx.fillStyle=c;ctx.fillRect(x,y,w,h);};
@@ -174,13 +258,15 @@ const kashora = (() => {
 
     const circle=(x,y,r,c)=>{ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);ctx.fillStyle=c;ctx.fill();};
     circle(363,76,54,'white'); circle(363,76,51,color);
-    const discount=String(Math.max(0,Math.min(100,+$('kDiscount').value||0)));
+    const normal=Number(values.kNormal), coupon=Number(values.kCoupon);
+    const rate=normal>0 && values.kCoupon!=='' && Number.isFinite(coupon) ? Math.round((normal-coupon)*100/normal) : 0;
+    const discount=String(Math.max(0,Math.min(100,rate)));
     ctx.font=num('italic 900',48);
     const dw=Math.min(ctx.measureText(discount).width,62);
     text(discount,363-(dw+27)/2,93,ctx.font,'white',62);
     text('%',363+(dw-27)/2,93,num('italic 900',28),'white',27);
 
-    const visible=Object.keys(groups).filter(key=>$(key).checked);
+    const visible=Object.keys(groups).filter(key=>values[key]);
     const extra=visible.reduce((n,key)=>n+Math.max(0,gifts[key].length-1),0);
     const step=extra ? Math.min(59,(390-100*visible.length-16*(visible.length-1))/extra) : 0;
     let edge=415;
@@ -203,17 +289,15 @@ const kashora = (() => {
       edge=x-16;
     }
 
-    ctx.save();ctx.globalAlpha=0.6;
-    const no=$('kNo').value.trim();
-    if(no)text('option '+no.padStart(2,'0'),462,58,'italic 700 22px KSerif, serif',color,365);
-    ctx.restore();
-    const lines=$('kSet').value.split('\n').slice(0,2);
-    lines.forEach((line,i)=>text(line,462,114+i*32,kr(400,25),'#111',378));
-    $('kItems').value.split('\n').slice(0,lines.length===1?5:4).forEach((line,i)=>
-      text(line,462,160+(lines.length-1)*32+i*25,kr(300,20),'#444',378));
+    if(showNo)drawNumber(ctx,number,color);
+    const titleY=showNo?114:58;
+    const lines=(values.kSet||'').split('\n').slice(0,2);
+    lines.forEach((line,i)=>text(line,462,titleY+i*32,kr(400,25),'#111',378));
+    (values.kItems||'').split('\n').slice(0,lines.length===1?5:4).forEach((line,i)=>
+      text(line,462,titleY+46+(lines.length-1)*32+i*25,kr(300,20),'#444',378));
 
     function price(label,id,y,fill,bold) {
-      const value=(+$(id).value||0).toLocaleString('ko-KR');
+      const value=(+values[id]||0).toLocaleString('ko-KR');
       text(label,462,y,kr(bold?700:300,20),fill,144);
       const font=num(bold?700:500,bold?30:25);
       text(value,613,y,font,fill,198);
@@ -221,17 +305,22 @@ const kashora = (() => {
       text('원',614+w,y,kr(bold?700:300,20),fill,25);
       if(!bold)rect(460,y-8,178+w,1,fill);
     }
-    price('정상가','kNormal',$('kExtra').checked?308:344,'#d4d4d4',false);
-    if($('kExtra').checked)price('할인 혜택가','kDeal',344,'#a6a6a6',false);
+    // Align the bottom of the 36px unit price box with the gift boxes at y=492.
+    ctx.save();
+    if(!showDetail)ctx.translate(0,492-(405+36));
+    price('정상가','kNormal',values.kExtra?308:344,'#d4d4d4',false);
+    if(values.kExtra)price('할인 혜택가','kDeal',344,'#a6a6a6',false);
     price('쿠폰 적용가','kCoupon',382,'#222',true);
     rect(464,405,141,36,color);
     text('개당 체감가',534.5,431,kr(700,21),'#fff',130,'center');
-    const unit=(+$('kUnit').value||0).toLocaleString('ko-KR');
+    const unit=(+values.kUnit||0).toLocaleString('ko-KR');
     text(unit,638,434,num(700,40),color,174);
     text('원',639+Math.min(ctx.measureText(unit).width,174),434,kr(700,28),color,30);
+    ctx.restore();
+    if(!showDetail)return;
     rect(430,467,430,53,color);
     text('상품 자세히 보기',631,501,kr(400,21),'white',198,'center');
     ctx.fillStyle='white';ctx.beginPath();ctx.moveTo(711,484);ctx.lineTo(727,493);ctx.lineTo(711,502);ctx.fill();
   }
-  return {render,restore,pack,reset,syncColors,defaultColor,defaultBackground};
+  return {render,restore,pack,reset,syncColors,defaultColor,defaultBackground,drawNumber,batchGift,mergeGifts,preview,download};
 })();

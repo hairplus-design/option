@@ -116,7 +116,7 @@ dialog.cloud-password-card::backdrop{background:#15223866}
 #appDialog [hidden]{display:none!important}
 #appDialog .danger{background:#b42318}
 #appDialogError:not(:empty){margin-top:12px;font-size:12px;color:#b42318}
-#applySelectedGift{width:100%;padding:9px;border:1px solid #cddff9;background:#edf4ff;color:#24518b;border-radius:8px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+#applySelectedGift,#applyKashoraGift{width:100%;padding:9px;border:1px solid #cddff9;background:#edf4ff;color:#24518b;border-radius:8px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
 #giftBatchDialog{max-height:90dvh;overflow:auto}
 #giftBatchSummary{display:flex;align-items:center;gap:12px;margin:14px 0;padding:10px;background:#f2f5f9;border-radius:8px;font-size:13px;overflow-wrap:anywhere}
 #giftBatchThumb{width:48px;height:62px;object-fit:contain;flex:none}
@@ -214,8 +214,8 @@ dialog.cloud-password-card::backdrop{background:#15223866}
   
   <div id="kashoraFields" class="hide">
    <div class="price-input-row">
-    <div class="field"><label for="kNo">옵션번호</label><input id="kNo" type="text" inputmode="numeric" maxlength="3" value="08"></div>
-    <div class="field"><label for="kDiscount">할인율 (%)</label><input id="kDiscount" type="number" min="0" max="100" value="64"></div>
+    <div class="field"><label><input id="kShowNo" type="checkbox" checked>옵션번호 표시</label></div>
+    <div class="field"><label><input id="kShowDetail" type="checkbox" checked>상품 자세히 보기 표시</label></div>
    </div>
    <div class="field"><label for="kSet">세트명</label><textarea id="kSet" rows="2">[사은품증정] 단백질 본드 트리트먼트 1+1</textarea></div>
    <div class="field"><label for="kItems">제품명</label><textarea id="kItems" rows="3">단백질 본드 트리트먼트 700ml 2개</textarea></div>
@@ -234,6 +234,8 @@ dialog.cloud-password-card::backdrop{background:#15223866}
      <div id="kTierBox"><label class="upload">＋ 이미지 추가<input id="kTierFile" type="file" accept="image/*" multiple></label><div class="k-files" id="kTierList"></div></div>
     </div>
    </div>
+   <button type="button" id="applyKashoraGift">선택 항목에 사은품 적용</button>
+   <p class="hint">PNG 다운로드 시 옵션번호와 상품 자세히 보기를 모두 표시한 버전과 모두 숨긴 버전이 저장됩니다.</p>
   </div>
   <div id="standardFields">
   <div class="field"><label>제품명</label><textarea id="name" rows="2">단백질본드 트리트먼트 700ml
@@ -1279,7 +1281,7 @@ function renderOptionFolders(){
 function savedOptionEntries(){
  let position=0;
  return getSavedOptions().filter(item=>(item.template||'스마트스토어')===activeTemplate).map(item=>{
-  const number=['스마트스토어','선물세트'].includes(activeTemplate)?String(++position).padStart(2,'0'):'';
+  const number=String(++position).padStart(2,'0');
   const filename=(number?number+'_':'')+(item.name||'option')+'.png';
   return {item,number,filename};
  });
@@ -1315,19 +1317,26 @@ function loadThumbnailWhenVisible(target,img,item){
 function savedOptionThumbnail(item,number){
  const img=document.createElement('img');
  img.alt=item.name;
- if(activeTemplate!=='선물세트'||!item.fields?.giftOptionNoToggle){
+ const isKashora=activeTemplate==='카쇼라';
+ if(isKashora ? item.fields?.kShowNo===false : activeTemplate!=='선물세트'||!item.fields?.giftOptionNoToggle){
   loadThumbnailWhenVisible(img,img,item);
   return img;
  }
  // Refresh just the number on the cached preview without fetching original photos.
  const thumb=document.createElement('canvas');
- thumb.width=215;thumb.height=150;
+ thumb.width=215;thumb.height=isKashora?130:150;
  thumb.setAttribute('role','img');
  thumb.setAttribute('aria-label',item.name);
  img.onload=()=>{
   if(!thumb.isConnected)return;
   const context=thumb.getContext('2d');
   context.scale(0.25,0.25);
+  if(isKashora){
+   context.drawImage(img,0,0,860,520);
+   context.fillStyle='#fff';context.fillRect(448,18,405,62);
+   kashora.drawNumber(context,number,item.cfg?.kashoraTheme);
+   return;
+  }
   context.drawImage(img,0,0,860,600);
   context.fillStyle='#fff';
   context.fillRect(460,52,180,42);
@@ -1340,9 +1349,9 @@ function renderSavedOptions(){
  thumbnailObserver?.disconnect();
  const box=$('savedOptionList');box.innerHTML='';renderOptionFolders();
  const entries=savedOptionEntries();
- if(activeTemplate==='선물세트'){
+ if(activeTemplate==='선물세트'||activeTemplate==='카쇼라'){
   giftNumbers=new Map(entries.map(({item,number})=>[item.name,number]));
-  drawGift();
+  draw();
  }
  entries.forEach(({item,number})=>{
   if(activeOptionFolder==='__none__'&&item.folder)return;
@@ -1383,6 +1392,7 @@ function updateSelectAllLabel(){
  const allSelected=visible.length>0&&visible.every(item=>selectedOptionIds.has(optionId(item)));
  $('selectAllOptions').textContent=allSelected?'전체 선택 해제':'전체 선택';
  const count=visible.filter(item=>selectedOptionIds.has(optionId(item))).length;
+ $('applyKashoraGift').textContent=count?'선택한 '+count+'개에 사은품 적용':'선택 항목에 사은품 적용';
  $('applySelectedGift').hidden=activeTemplate!=='스마트스토어';
  $('applySelectedGift').textContent=count?'선택한 '+count+'개에 증정품 적용':'선택 항목에 증정품 적용';
 }
@@ -1413,41 +1423,47 @@ async function renderGiftPreview(row,giftImage,signed){
 const batchDialog=$('giftBatchDialog'),batchClose=$('giftBatchClose'),batchConfirm=$('giftBatchConfirm');
 batchClose.onclick=()=>batchDialog.close();
 batchDialog.addEventListener('cancel',e=>{if(batchClose.disabled)e.preventDefault()});
-$('applySelectedGift').onclick=()=>{
- if(activeTemplate!=='스마트스토어')return;
+$('applyKashoraGift').onclick=$('applySelectedGift').onclick=()=>{
+ const isKashora=activeTemplate==='카쇼라';
+ if(!isKashora&&activeTemplate!=='스마트스토어')return;
+ const heading=isKashora?'사은품 일괄 적용':'증정품 일괄 적용';
+ $('giftBatchHeading').textContent=heading;
  const targets=visibleOptions().filter(item=>selectedOptionIds.has(optionId(item)));
- if(!targets.length)return showNotice('증정품 일괄 적용','현재 목록에서 적용할 옵션을 체크해 주세요.');
- if(!$('smartGiftToggle').checked||!smartGiftImage?.naturalWidth||!smartGiftImageData){
+ if(!targets.length)return showNotice(heading,'현재 목록에서 적용할 옵션을 체크해 주세요.');
+ if(!isKashora&&(!$('smartGiftToggle').checked||!smartGiftImage?.naturalWidth||!smartGiftImageData)){
   return showNotice('증정품 일괄 적용','상품 정보에서 증정품 표시를 켜고 증정품 이미지를 선택해 주세요.');
  }
- const gift={
+ const gift=isKashora?kashora.batchGift():{
   image:smartGiftImage,src:smartGiftImageData,path:window.optionStudioGiftPath||'',
   name:$('smartGiftImageName').textContent,
   height:$('smartGiftImageHeight').value||'130',bottom:$('smartGiftImageBottom').value||'0'
  };
+ if(!gift)return showNotice(heading,'적용할 사은품에 체크하고 이미지를 추가해 주세요.');
  const message=$('giftBatchMessage'),names=$('giftBatchNames');
  const list=items=>names.replaceChildren(...items.map(item=>{
   const li=document.createElement('li');li.textContent=item.name;return li;
  }));
  $('giftBatchThumb').src=gift.src;
  $('giftBatchName').textContent=gift.name;
- message.textContent='선택한 '+targets.length+'개 옵션에 증정품을 표시하고 저장합니다. 기존 증정품은 교체됩니다. (높이 '+gift.height+'px, 하단 위치 '+gift.bottom+'px)';
+ message.textContent=isKashora
+  ?'선택한 '+targets.length+'개 옵션에서 위 사은품만 교체하고 표시합니다. 다른 종류의 사은품과 제품·가격은 유지됩니다.'
+  :'선택한 '+targets.length+'개 옵션에 증정품을 표시하고 저장합니다. 기존 증정품은 교체됩니다. (높이 '+gift.height+'px, 하단 위치 '+gift.bottom+'px)';
  list(targets);
  batchClose.textContent='취소';
  batchConfirm.hidden=false;
  batchConfirm.onclick=async()=>{
   if(batchConfirm.disabled)return;
   batchClose.disabled=batchConfirm.disabled=true;
-  message.textContent='증정품을 준비하고 있습니다.';
+  message.textContent='이미지를 준비하고 있습니다.';
   try{
    const failed=await window.optionStudioApplyGift(targets,gift,(n)=>{
-    message.textContent='증정품 적용 중… '+n+' / '+targets.length;
+    message.textContent='적용 중… '+n+' / '+targets.length;
    });
    const done=targets.length-failed.length;
    list(failed);
    message.textContent=failed.length
     ?done+'개 저장 완료. 아래 '+failed.length+'개는 저장을 확인하지 못했습니다. 새로고침 후 해당 항목을 확인해 주세요.'
-    :done+'개 옵션에 증정품을 적용하고 저장했습니다.';
+    :done+'개 옵션에 '+(isKashora?'사은품':'증정품')+'을 적용하고 저장했습니다.';
    for(const item of targets)if(!failed.includes(item))selectedOptionIds.delete(optionId(item));
    renderSavedOptions();
    batchConfirm.hidden=true;
@@ -1512,6 +1528,7 @@ $('selectAllOptions').onclick=()=>{const visible=getSavedOptions().filter(item=>
 $('downloadSelectedOptions').onclick=()=>{
  const entries=selectedOptionEntries();
  if(!entries.length)return showNotice('선택 항목 저장','저장할 옵션 이미지를 선택하세요.');
+ if(activeTemplate==='카쇼라')return kashora.download(entries);
  if(activeTemplate==='선물세트')return downloadSavedGiftSets(entries);
  entries.forEach(({item,filename},i)=>{
   const a=document.createElement('a');
@@ -1519,7 +1536,7 @@ $('downloadSelectedOptions').onclick=()=>{
   setTimeout(()=>{a.click();a.remove()},i*250);
  });
 };
-function captureOption(){if(activeTemplate==='카쇼라')return kashora.pack(true);const fields={};['name','normalLabel','normal','eventLabel','event','finalLabel','finalPrice','discount','templateName','themeColor','highlightColor','kashoraThemeColor','extraRowToggle','extraLabel','extraPrice','lowerBadge','smartGiftToggle','naverExclusiveToggle','smartGiftImageHeight','smartGiftImageBottom','giftMainColor','giftGradientColor','giftOptionNoToggle','giftMainColor','giftGradientColor','giftTitle','giftContents','giftDiscount','giftIcon','giftPriceToggle','giftNormalLabel','giftNormal','giftEventLabel','giftEvent','giftExtraToggle','giftExtraLabel','giftExtra'].forEach(id=>fields[id]=$(id).type==='checkbox'?$(id).checked:$(id).value);const savedPhotos=photos.map(im=>{const c=document.createElement('canvas');c.width=im.naturalWidth||im.width;c.height=im.naturalHeight||im.height;c.getContext('2d').drawImage(im,0,0);return {src:c.toDataURL('image/png'),storagePath:im._storagePath||'',name:im._name||im.name||'',targetHeight:im.targetHeight||400,gapAfter:im.gapAfter??DEFAULT_PHOTO_GAP,bottomMargin:im.bottomMargin??0}});return {template:activeTemplate,fields,cfg:JSON.parse(JSON.stringify(activeTemplate==='선물세트'?{...cfg,giftIcon:fields.giftIcon}:cfg)),smartGiftImagePath:window.optionStudioGiftPath||'',smartGiftImage:smartGiftImageData||(smartGiftImage?smartGiftImage.src:''),smartGiftImageName:$('smartGiftImageName').textContent,photos:savedPhotos,preview:activeTemplate==='선물세트'?'':canvas.toDataURL('image/png')}}
+function captureOption(name){if(activeTemplate==='카쇼라')return kashora.pack(true,giftNumbers.get(name)||'01');const fields={};['name','normalLabel','normal','eventLabel','event','finalLabel','finalPrice','discount','templateName','themeColor','highlightColor','kashoraThemeColor','extraRowToggle','extraLabel','extraPrice','lowerBadge','smartGiftToggle','naverExclusiveToggle','smartGiftImageHeight','smartGiftImageBottom','giftMainColor','giftGradientColor','giftOptionNoToggle','giftMainColor','giftGradientColor','giftTitle','giftContents','giftDiscount','giftIcon','giftPriceToggle','giftNormalLabel','giftNormal','giftEventLabel','giftEvent','giftExtraToggle','giftExtraLabel','giftExtra'].forEach(id=>fields[id]=$(id).type==='checkbox'?$(id).checked:$(id).value);const savedPhotos=photos.map(im=>{const c=document.createElement('canvas');c.width=im.naturalWidth||im.width;c.height=im.naturalHeight||im.height;c.getContext('2d').drawImage(im,0,0);return {src:c.toDataURL('image/png'),storagePath:im._storagePath||'',name:im._name||im.name||'',targetHeight:im.targetHeight||400,gapAfter:im.gapAfter??DEFAULT_PHOTO_GAP,bottomMargin:im.bottomMargin??0}});return {template:activeTemplate,fields,cfg:JSON.parse(JSON.stringify(activeTemplate==='선물세트'?{...cfg,giftIcon:fields.giftIcon}:cfg)),smartGiftImagePath:window.optionStudioGiftPath||'',smartGiftImage:smartGiftImageData||(smartGiftImage?smartGiftImage.src:''),smartGiftImageName:$('smartGiftImageName').textContent,photos:savedPhotos,preview:activeTemplate==='선물세트'?'':canvas.toDataURL('image/png')}}
 async function loadSavedOption(item){if((item.template||'스마트스토어')!==activeTemplate)return;const loadToken=++photoLoadToken;try{const sourcePhotos=item.photos||[],paths=sourcePhotos.map(data=>data.storagePath||data.src),giftPath=item.smartGiftImagePath||item.smartGiftImage||'',signed=await window.optionStudioSignAssets([...paths,giftPath]);if(loadToken!==photoLoadToken)return;item={...item,photos:sourcePhotos.map((data,index)=>({...data,src:signed.get(paths[index])||paths[index]})),smartGiftImage:signed.get(giftPath)||giftPath};}catch(error){showNotice('이미지 불러오기 실패',String(error.message||error));return;}
  if(activeTemplate==='카쇼라')item=kashora.restore(item);
  workspaceOptionName=item.name;
@@ -1624,7 +1641,7 @@ function saveNamedOption(confirmed){
   return;
  }
  try{
-  const item=captureOption();
+  const item=captureOption(name);
   if(activeTemplate==='선물세트'){
    const preview=document.createElement('canvas');
    const fields=item.fields;
@@ -1658,6 +1675,6 @@ function point(e){const r=canvas.getBoundingClientRect();return{x:(e.clientX-r.l
 canvas.addEventListener('pointerdown',e=>{const q=point(e);let key=null;if(Math.abs(q.x-cfg.photoPos.x)<150&&Math.abs(q.y-cfg.photoPos.y)<130)key='photos';if(key){selected=key;drag={key,dx:q.x-(key==='photos'?cfg.photoPos.x:cfg.titlePos.x),dy:q.y-(key==='photos'?cfg.photoPos.y:cfg.titlePos.y)};canvas.setPointerCapture(e.pointerId);draw()}});
 canvas.addEventListener('pointermove',e=>{if(!drag)return;const q=point(e),pos=drag.key==='photos'?'photoPos':'titlePos';cfg[pos]={x:q.x-drag.dx,y:q.y-drag.dy};draw()});
 canvas.addEventListener('pointerup',()=>drag=null);canvas.addEventListener('pointercancel',()=>drag=null);
-$('download').onclick=()=>{selected=null;draw();const a=document.createElement('a');a.download=currentPngFilename();a.href=canvas.toDataURL('image/png');a.click()};
+$('download').onclick=()=>{if(activeTemplate==='카쇼라')return kashora.download();selected=null;draw();const a=document.createElement('a');a.download=currentPngFilename();a.href=canvas.toDataURL('image/png');a.click()};
 // Cloud bootstrap initializes the UI after authentication and shared data load.
-</script><script src="./kashora.js?v=2"></script><script src="./supabase-app.js?v=36"></script></body></html>
+</script><script src="./kashora.js?v=3"></script><script src="./supabase-app.js?v=37"></script></body></html>
