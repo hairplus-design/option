@@ -22,8 +22,9 @@ const ctx={fillRect(...a){a[1]+=offset;rectangles.push(a)},fillText(...a){texts.
   roundRect(...a){boxes.push(a)},drawImage(...a){drawn.push(a)},save(){stack.push(offset)},restore(){offset=stack.pop()},translate(x,y){offset+=y},beginPath:noop,closePath:noop,
   fill:noop,stroke:noop,moveTo:noop,lineTo:noop,arc:noop,clip:noop,rect:noop};
 const canvas={getContext:()=>ctx,parentElement:elements.standardFields,toDataURL:()=> 'data:image/png;base64,test'};
+const controls={};
 const document={fonts:{load:async()=>{}},body:{appendChild:noop},createElement:tag=>tag==='canvas'?{...canvas}:({
-  append:noop,setAttribute:noop,remove:noop,click(){downloads.push(this.download)}
+  append:noop,setAttribute(key,name){if(tag==='input')controls[name]=this},remove:noop,click(){downloads.push(this.download)}
 })};
 const cfg={photoPos:{x:215,y:330}},photos=[],activeTemplate='카쇼라',workspaceOptionName='',draw=noop,persistWorkspace=noop;
 class Image {naturalWidth=150;naturalHeight=200}
@@ -80,26 +81,42 @@ assert.equal(restored.photos.length,1);
 texts.length=0;boxes.length=0;
 k.render();
 assert(!texts.includes('34,900')&&texts.includes('32,900'));
-assert(boxes.some(a=>a[2]===159));
+assert(boxes.some(a=>a[2]===153));
 assert.equal(drawn.length,3);
-const left=boxes.find(a=>a[2]===159)[0];
+const left=boxes.find(a=>a[2]===153)[0];
 assert.equal(drawn[1][1]-left,14);
-assert.equal(left+159-drawn[2][1]-drawn[2][3],14);
-$('kAllHeight').value='60';
-$('kAllBottom').value='6';
+assert.equal(left+153-drawn[2][1]-drawn[2][3],14);
+assert.equal(drawn[2][1]-drawn[1][1]-drawn[1][3],5);
+assert(!controls['전구매 사은품 2 간격(px)']);
+function setControl(n,label,value){
+  const input=controls['전구매 사은품 '+n+' '+label+'(px)'];
+  input.value=String(value);
+  input.oninput();
+}
+setControl(1,'높이',60);
+setControl(1,'하단 위치',6);
+setControl(1,'간격',12);
+setControl(2,'높이',72);
+setControl(2,'하단 위치',-3);
 $('kTierHeight').value='70';
 $('kTierBottom').value='-4';
 drawn.length=0;
 k.render();
 assert.equal(drawn[1][4],60);
 assert.equal(drawn[1][2],383+66-30-6);
+assert.equal(drawn[2][4],72);
+assert.equal(drawn[2][2],383+66-36+3);
+assert.equal(drawn[2][1]-drawn[1][1]-drawn[1][3],12);
 assert.equal(drawn[0][4],70);
 assert.equal(drawn[0][2],383+66-35+4);
 const option=k.pack(true);
-k.restore(null);
-assert.equal($('kAllHeight').value,'80');
+k.restore({...state,fields:{...state.fields,kAllHeight:'55',kAllBottom:'-2'}});
+assert.equal(controls['전구매 사은품 2 높이(px)'].value,55);
+assert.equal(controls['전구매 사은품 1 하단 위치(px)'].value,-2);
 k.restore(option);
-assert.equal($('kAllBottom').value,'6');
+assert.equal(controls['전구매 사은품 1 하단 위치(px)'].value,6);
+assert.equal(controls['전구매 사은품 2 높이(px)'].value,72);
+assert.equal(controls['전구매 사은품 1 간격(px)'].value,12);
 assert.equal($('kTierBottom').value,'-4');
 assert.deepEqual(option.photos.map(p=>p.kGift),['kAll','kAll','kTier']);
 assert.equal(option.fields.kExtra,false);
@@ -113,9 +130,13 @@ assert.deepEqual(gift.keys,['kAll']);
 const row={photos:[{src:'product'},{src:'old',kGift:'kAll'},{src:'other',kGift:'kTier'}],fields:{kCoupon:'1200',kTier:true,kAll:false}};
 const changes=k.mergeGifts(row,gift,gift.images);
 assert.deepEqual(changes.photos.map(p=>p.src),['product','other','image0','image1']);
-assert.deepEqual(changes.fields,{kCoupon:'1200',kTier:true,kAll:true,kAllHeight:'60',kAllBottom:'6'});
+assert.deepEqual(changes.fields,{kCoupon:'1200',kTier:true,kAll:true});
+assert.deepEqual(gift.images.map(p=>[p.giftHeight,p.giftBottom,p.giftGap]),[[60,6,12],[72,-3,5]]);
 (async()=>{
+  drawn.length=0;
   await k.download();
+  assert.deepEqual(drawn.map(a=>a[4]),[60,72,60,72]);
+  assert.equal(drawn[1][1]-drawn[0][1]-drawn[0][3],12);
   assert.equal(downloads.length,2);
   assert(downloads[0].startsWith('05_')&&downloads[0].endsWith('_01.png'));
   assert(downloads[1].endsWith('_02.png'));
@@ -152,6 +173,8 @@ assert.deepEqual(changes.fields,{kCoupon:'1200',kTier:true,kAll:true,kAllHeight:
   JSON.parse(memoryOptionsValue).forEach((saved,i)=>{
     assert.equal(saved.fields.kCoupon,String(100+i));
     assert.deepEqual(saved.photos.map(p=>p.src),[targets[i].id,'keep','image0','image1']);
+    assert.deepEqual(saved.photos.slice(2).map(p=>p.giftHeight),[60,72]);
+    assert.equal(saved.photos[2].giftGap,12);
   });
   assert.deepEqual([...cleanupPaths],['old']);
   console.log('PASS Kashora layout, automatic price/number, batch gift patch, paired single and selection downloads');
