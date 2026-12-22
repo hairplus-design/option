@@ -263,13 +263,79 @@
     await saveOrder(template, ids, true);
   }
 
+  const assetColumns = 'photos,gift_image_path,preview_path';
+  const cleanupPaths = new Set();
+  function optionPaths(row) {
+    return [row.gift_image_path, row.preview_path,
+      ...(row.photos || []).flatMap(photo => [photo.storagePath, photo.src])]
+      .filter(path => typeof path === 'string' && /^shared\/[a-f0-9]{64}\.[a-z0-9]+$/.test(path));
+  }
+
+  async function cleanDeletedAssets() {
+    if (!cleanupPaths.size) return;
+    // Check all templates, including options created by other sessions.
+    // Never treat a truncated PostgREST result as a complete reference list.
+    let total, offset = 0;
+    const seen = new Set();
+    do {
+      const { data: rows, count, error } = await sb.from(OPTIONS)
+        .select('id,' + assetColumns, { count: 'exact' }).order('id').range(offset, offset + 499);
+      if (error) throw error;
+      total ??= count;
+      if (!rows || !Number.isInteger(count) || total !== count || (!rows.length && offset < total)) {
+        throw new Error('전체 옵션의 이미지 사용 여부를 확인하지 못했습니다.');
+      }
+      for (const row of rows) {
+        seen.add(row.id);
+        for (const path of optionPaths(row)) cleanupPaths.delete(path);
+      }
+      offset += rows.length;
+    } while (offset < total && cleanupPaths.size);
+    if (!cleanupPaths.size || pending.size) return;
+    if (seen.size !== total) throw new Error('옵션 목록이 변경되었습니다. 다시 시도해 주세요.');
+    const paths = [...cleanupPaths];
+    const bucket = sb.storage.from(BUCKET);
+    const result = await bucket.remove(paths);
+    if (result.error) throw result.error;
+    const removed = new Set((result.data || []).map(file => file.name));
+    for (const path of paths) {
+      // Storage can silently skip objects when DELETE is denied.
+      if (!removed.has(path)) {
+        const name = path.slice('shared/'.length);
+        const check = await bucket.list('shared', { search: name });
+        if (check.error) throw check.error;
+        if (!check.data || check.data.some(file => file.name === name)) {
+          throw new Error('이미지 삭제 권한을 확인해 주세요.');
+        }
+      }
+      signedAssetCache.delete(path);
+      cleanupPaths.delete(path);
+      // A deleted option may still be open in the editor. Re-upload its pixels on save.
+      for (const photo of photos) {
+        if (photo?._storagePath === path) photo._storagePath = '';
+      }
+      if (window.optionStudioGiftPath === path) {
+        window.optionStudioGiftPath = '';
+        if (smartGiftImage?.naturalWidth) {
+          const copy = document.createElement('canvas');
+          copy.width = smartGiftImage.naturalWidth;
+          copy.height = smartGiftImage.naturalHeight;
+          copy.getContext('2d').drawImage(smartGiftImage, 0, 0);
+          smartGiftImageData = copy.toDataURL('image/png');
+        }
+      }
+    }
+  }
+
   async function writeOptionsCache(raw) {
     const items = JSON.parse(raw);
     const nextIds = new Set(items.map(item => item.id));
     const removed = [...syncedOptions.values()].filter(item => !nextIds.has(item.id));
     for (const item of removed) {
-      const { error } = await sb.from(OPTIONS).delete().eq('id', item.id);
+      const { data, error } = await sb.from(OPTIONS).delete().eq('id', item.id)
+        .select(assetColumns).single();
       if (error) throw error;
+      for (const path of optionPaths(data)) cleanupPaths.add(path);
       syncedOptions.delete(item.id);
     }
     for (const item of items) {
@@ -345,12 +411,16 @@
   // Run one request group at a time. If another edit arrives while saving,
   // keep its latest snapshot queued, without letting a slower save finish last.
   async function flushPending() {
-    if (writing || !pending.size) return;
+    if (writing || (!pending.size && !cleanupPaths.size)) return;
     writing = true;
     $('retryCloudSave').hidden = true;
     cloudMessage('클라우드에 저장 중…');
     try {
-      while (pending.size) {
+      while (pending.size || cleanupPaths.size) {
+        if (!pending.size) {
+          await cleanDeletedAssets();
+          continue;
+        }
         const [key, write] = pending.entries().next().value;
         await write();
         if (pending.get(key) === write) pending.delete(key);
@@ -359,7 +429,7 @@
     } catch (error) {
       console.error('Supabase sync failed', error);
       $('retryCloudSave').hidden = false;
-      cloudMessage('클라우드 저장 실패: ' + (error.message || error), true);
+      cloudMessage((pending.size ? '클라우드 저장 실패: ' : '옵션 삭제 후 서버 이미지 정리 실패: ') + (error.message || error), true);
     } finally {
       writing = false;
     }
@@ -455,7 +525,7 @@
 
   $('retryCloudSave').onclick = flushPending;
   window.addEventListener('beforeunload', event => {
-    if (!pending.size && !applyingGift) return;
+    if (!pending.size && !cleanupPaths.size && !applyingGift) return;
     event.preventDefault();
     event.returnValue = true;
   });
@@ -581,12 +651,13 @@
       showNotice('저장 확인', '저장이 완료된 후 로그아웃해 주세요.');
       return;
     }
-    if (pending.size) {
+    if (pending.size || cleanupPaths.size) {
       showAppDialog({
         title: '저장하지 않고 로그아웃', danger: true, action: '로그아웃',
         message: '저장에 실패한 변경사항이 사라집니다. 저장하려면 취소 후 다시 저장을 눌러 주세요.',
         onAccept() {
           pending.clear();
+          cleanupPaths.clear();
           $('cloudLogout').click();
         }
       });
