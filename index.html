@@ -15,6 +15,7 @@
 #kashoraFields input[type=checkbox]{width:auto;margin:0 6px 0 0;vertical-align:middle}
 .k-gifts{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:0 0 14px}
 .k-gifts>div{border:1px solid #dfe6f1;border-radius:8px;padding:10px;min-width:0}
+#kTierList:empty ~ .field{display:none}
 .k-gifts .field{margin:10px 0 0}
 .k-gifts .field label{font-size:11px}
 .k-gifts .upload{padding:8px 3px;font-size:12px;margin:8px 0 0}
@@ -222,7 +223,7 @@ dialog.cloud-password-card::backdrop{background:#15223866}
     <div class="field"><label><input id="kShowNo" type="checkbox" checked>옵션번호 표시</label></div>
     <div class="field"><label><input id="kShowDetail" type="checkbox" checked>상품 자세히 보기 표시</label></div>
    </div>
-   <div class="field"><label for="kSet">세트명</label><textarea id="kSet" rows="2">[사은품증정] 단백질 본드 트리트먼트 1+1</textarea></div>
+   <div class="field"><label for="kSet">옵션명</label><textarea id="kSet" rows="2">[사은품증정] 단백질 본드 트리트먼트 1+1</textarea></div>
    <div class="field"><label for="kItems">제품명</label><textarea id="kItems" rows="3">단백질 본드 트리트먼트 700ml 2개</textarea></div>
    <div class="price-input-row">
     <div class="field"><label for="kNormalLabel">정상가</label><input id="kNormalLabel" type="text" value="정상가"></div>
@@ -300,8 +301,7 @@ dialog.cloud-password-card::backdrop{background:#15223866}
   <div class="field"><label>이미지 업로드</label><label class="upload">＋ 이미지 선택<input id="giftPhotos" type="file" accept="image/*" multiple></label><div class="align-controls"><button type="button" id="photoCenterGift" class="active">가운데 정렬</button><button type="button" id="photoLeftGift">좌측 정렬</button></div>
   <label class="photo-offset"><span>좌측 여백</span><input id="giftPhotoOffset" type="number" step="1" value="0"></label>
   <div id="giftPhotoList" class="photo-list"></div></div>
-  <p style="font-size:12px;color:#54647a;margin:8px 0">PNG 4개를 다운로드합니다. 4번 파일에는 알림받기 금액이 표시됩니다.</p>
-  <div class="actions"><button id="giftDownload" title="옵션번호와 가격 표시 조합별로 PNG 4개 다운로드">PNG 다운로드</button><button id="giftSaveOption" class="light">옵션 저장</button><button class="light" id="giftClearPhotos">초기화</button></div>
+  <div class="actions"><button id="giftDownload">PNG 다운로드</button><button id="giftSaveOption" class="light">옵션 저장</button><button class="light" id="giftClearPhotos">초기화</button></div>
  </div>
  <div id="templatePane" class="pane hide">
   <h2>템플릿 설정</h2>
