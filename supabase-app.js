@@ -956,7 +956,7 @@
               if (!response.ok) throw new Error('이미지를 내려받지 못했습니다.');
               return response.blob();
             });
-        const url = URL.createObjectURL(blob);
+        const url = URL.createObjectURL(await smartDownloadBlob(item, blob));
         const a = document.createElement('a');
         a.href = url;
         a.download = filename;
