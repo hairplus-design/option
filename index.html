@@ -13,13 +13,12 @@
 @font-face{font-family:KBarun;font-weight:700;src:local("NanumBarunGothic Bold"),local("나눔바른고딕 Bold"),url("https://cdn.jsdelivr.net/gh/moonspam/NanumBarunGothic@latest/NanumBarunGothicBoldSubset.woff2")}
 .canvaswrap.kashora-preview{width:min(100%,876px,calc((100cqh - 16px) * 860 / 520 + 16px))}
 #kashoraFields input[type=checkbox]{width:auto;margin:0 6px 0 0;vertical-align:middle}
-.k-gifts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 14px}
+.k-gifts{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:0 0 14px}
 .k-gifts>div{border:1px solid #dfe6f1;border-radius:8px;padding:10px;min-width:0}
 .k-gifts .field{margin:10px 0 0}
 .k-gifts .field label{font-size:11px}
 .k-gifts .upload{padding:8px 3px;font-size:12px;margin:8px 0 0}
 .k-files{display:flex;flex-wrap:wrap;gap:5px}
-.k-gifts:has(#kAll:checked):has(.k-gift-row){grid-template-columns:minmax(0,1fr)}
 #kAllList{display:grid;grid-template-columns:minmax(0,1fr)}
 .k-gift-row{display:grid;grid-template-columns:54px repeat(3,minmax(0,1fr));align-items:center;gap:8px;padding-top:6px}
 .k-gift-row label{min-width:0;font-size:11px;color:#596273}
@@ -60,10 +59,9 @@ textarea{resize:none}input[type=color]{height:38px;padding:3px}.upload{display:b
 .moving-layer .layer-end-active{background:#eaf2ff;border-color:#427aca}
 .layer-before{box-shadow:0 -3px #427aca}
 .layer-after{box-shadow:0 3px #427aca}
-.layer-hint{font-size:11px;color:#64748b;line-height:1.5}
 .photo-list{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin-top:8px}
 .photo-item{min-width:0;display:flex;align-items:center;gap:8px;border:1px solid #e6eaf0;border-radius:8px;padding:6px;font-size:11px}.photo-item img{width:40px;height:40px;object-fit:contain;background:#f4f6f9;border-radius:5px}.photo-item span{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.photo-item img,.photo-item button{flex:none}.photo-item button{white-space:nowrap;border:0;border-radius:5px;background:#fff0f0;color:#b33;padding:6px;cursor:pointer}.photo-item button.clone,.photo-item button.replace{background:#eef5ff;color:#24518b}.gift-option-row{display:flex;align-items:center;gap:12px}.gift-option-row>label{flex:1;margin:0}.photo-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:6px}.photo-controls label,.photo-controls input{min-width:0}.photo-controls label{font-size:10px;color:#68758a}.photo-controls input{padding:5px;font-size:11px}.field .photo-offset{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}.photo-offset input{width:84px}
-.align-controls{display:flex;gap:6px;margin:0 0 8px}.align-controls button{flex:1;border:1px solid #dfe4ec;border-radius:7px;padding:8px;background:#fff;color:#344054;font-size:12px;cursor:pointer}.align-controls button.active{background:#263449;color:#fff;border-color:#263449}
+.align-controls{display:flex;gap:6px;margin:8px 0}.align-controls button{flex:1;border:1px solid #dfe4ec;border-radius:7px;padding:8px;background:#fff;color:#344054;font-size:12px;cursor:pointer}.align-controls button.active{background:#263449;color:#fff;border-color:#263449}
 .preview{display:flex;flex-direction:column;align-items:center}.previewhead{width:100%;font-size:13px;font-weight:700;margin-bottom:12px}.previewhead small{float:right;color:#8993a2;font-size:10px;font-weight:400}
 .preview-stage{flex:1;min-height:0;width:100%;container-type:size;display:grid;place-items:center}
 .canvaswrap{width:min(100%,430px,calc((100cqh - 16px) * 430 / 847 + 16px));padding:8px;background:#f1f3f7;border-radius:9px}
@@ -227,23 +225,23 @@ dialog.cloud-password-card::backdrop{background:#15223866}
    <div class="field"><label for="kSet">세트명</label><textarea id="kSet" rows="2">[사은품증정] 단백질 본드 트리트먼트 1+1</textarea></div>
    <div class="field"><label for="kItems">제품명</label><textarea id="kItems" rows="3">단백질 본드 트리트먼트 700ml 2개</textarea></div>
    <div class="price-input-row">
-    <div class="field"><label for="kNormalLabel">정상가 타이틀</label><input id="kNormalLabel" type="text" value="정상가"></div>
-    <div class="field"><label for="kNormal">정상가 가격 (원)</label><input id="kNormal" type="number" min="0" value="99600"></div>
+    <div class="field"><label for="kNormalLabel">정상가</label><input id="kNormalLabel" type="text" value="정상가"></div>
+    <div class="field"><label for="kNormal">가격</label><input id="kNormal" type="number" min="0" value="99600"></div>
    </div>
    <div class="field"><label><input id="kExtra" type="checkbox" checked>가격 추가</label></div>
    <div id="kDealRow">
    <div class="price-input-row">
-    <div class="field"><label for="kDealLabel">할인 혜택가 타이틀</label><input id="kDealLabel" type="text" value="할인 혜택가"></div>
-    <div class="field"><label for="kDeal">할인 혜택가 가격 (원)</label><input id="kDeal" type="number" min="0" value="34900"></div>
+    <div class="field"><label for="kDealLabel">행사가</label><input id="kDealLabel" type="text" value="할인 혜택가"></div>
+    <div class="field"><label for="kDeal">가격</label><input id="kDeal" type="number" min="0" value="34900"></div>
    </div>
    </div>
    <div class="price-input-row">
-    <div class="field"><label for="kCouponLabel">쿠폰 적용가 타이틀</label><input id="kCouponLabel" type="text" value="쿠폰 적용가"></div>
-    <div class="field"><label for="kCoupon">쿠폰 적용가 가격 (원)</label><input id="kCoupon" type="number" min="0" value="32900"></div>
+    <div class="field"><label for="kCouponLabel">쿠폰적용가</label><input id="kCouponLabel" type="text" value="쿠폰 적용가"></div>
+    <div class="field"><label for="kCoupon">가격</label><input id="kCoupon" type="number" min="0" value="32900"></div>
    </div>
    <div class="price-input-row">
-    <div class="field"><label for="kUnitLabel">개당 체감가 타이틀</label><input id="kUnitLabel" type="text" value="개당 체감가"></div>
-    <div class="field"><label for="kUnit">개당 체감가 가격 (원)</label><input id="kUnit" type="number" min="0" value="16450"></div>
+    <div class="field"><label for="kUnitLabel">개당체감가</label><input id="kUnitLabel" type="text" value="개당 체감가"></div>
+    <div class="field"><label for="kUnit">가격</label><input id="kUnit" type="number" min="0" value="16450"></div>
    </div>
    <div class="k-gifts">
     <div><label><input id="kAll" type="checkbox" checked>전구매 사은품</label>
@@ -252,36 +250,35 @@ dialog.cloud-password-card::backdrop{background:#15223866}
     </div>
     <div><label><input id="kTier" type="checkbox" checked>금액별 사은품</label>
      <div id="kTierBox"><label class="upload">＋ 이미지 추가<input id="kTierFile" type="file" accept="image/*" multiple></label><div class="k-files" id="kTierList"></div>
-      <div class="field"><label for="kTierHeight">이미지 높이 (px)</label><input id="kTierHeight" type="number" min="1" value="80"></div>
-      <div class="field"><label for="kTierBottom">하단 위치 조정 (px)</label><input id="kTierBottom" type="number" value="0"></div>
+      <div class="field"><label for="kTierHeight">높이</label><input id="kTierHeight" type="number" min="1" value="80"></div>
+      <div class="field"><label for="kTierBottom">하단 여백</label><input id="kTierBottom" type="number" value="0"></div>
      </div>
     </div>
    </div>
    <button type="button" id="applyKashoraGift">선택 항목에 사은품 적용</button>
-   <p class="hint">PNG 다운로드 시 옵션번호와 상품 자세히 보기를 모두 표시한 버전과 모두 숨긴 버전이 저장됩니다.</p>
   </div>
   <div id="standardFields">
   <div class="field"><label>제품명</label><textarea id="name" rows="2">단백질본드 트리트먼트 700ml
 + 단백질본드 샴푸 50mlx3</textarea></div>
-  <div class="price-input-row"><div class="field"><label>정상가 타이틀</label><input id="normalLabel" value="정상가"></div><div class="field"><label>정상가 가격 (원)</label><input id="normal" type="number" value="36600"></div></div>
-  <div class="price-input-row"><div class="field"><label>행사가 타이틀</label><input id="eventLabel" value="행사가"></div><div class="field"><label>행사가 가격 (원)</label><input id="event" type="number" value="19900"></div></div>
-  <div class="price-input-row"><div class="field"><label>최종혜택가 타이틀</label><input id="finalLabel" value="최종혜택가(알림받기)"></div><div class="field"><label>최종혜택가 가격 (원)</label><input id="finalPrice" type="number" value="18900"></div></div>
+  <div class="price-input-row"><div class="field"><label>정상가</label><input id="normalLabel" value="정상가"></div><div class="field"><label>가격</label><input id="normal" type="number" value="36600"></div></div>
+  <div class="price-input-row"><div class="field"><label>행사가</label><input id="eventLabel" value="행사가"></div><div class="field"><label>가격</label><input id="event" type="number" value="19900"></div></div>
+  <div class="price-input-row"><div class="field"><label>최종혜택가</label><input id="finalLabel" value="최종혜택가(알림받기)"></div><div class="field"><label>가격</label><input id="finalPrice" type="number" value="18900"></div></div>
   <div class="field" id="extraRowToggleWrap"><label><input id="extraRowToggle" type="checkbox" style="width:auto;margin-right:7px">가격 추가</label></div>
-  <div class="price-input-row hide" id="extraRowInputs"><div class="field"><label>추가 타이틀</label><input id="extraLabel" value=""></div><div class="field"><label>추가 가격 (원)</label><input id="extraPrice" type="number" value=""></div></div>
+  <div class="price-input-row hide" id="extraRowInputs"><div class="field"><label>추가 타이틀</label><input id="extraLabel" value=""></div><div class="field"><label>가격</label><input id="extraPrice" type="number" value=""></div></div>
   <div class="field"><label>할인율 (%)</label><input id="discount" type="number" min="0" max="100" value="48"></div>
   <div class="field"><label>뱃지 추가</label><select id="lowerBadge"><option value="N배송" selected>N배송</option><option value="슈퍼적립">슈퍼적립</option><option value="오늘끝딜">오늘끝딜</option><option value="없음">없음</option></select></div>
   <div id="smartGiftToggleWrap">
   <div class="field" style="display:flex;align-items:center;gap:14px"><label style="margin:0"><input id="smartGiftToggle" type="checkbox" style="width:auto;margin-right:7px">증정품 표시</label><label id="naverExclusiveLabel" style="margin:0"><input id="naverExclusiveToggle" type="checkbox" style="width:auto;margin-right:7px">네이버 단독</label></div>
   <div id="smartGiftControls" class="hide" style="border:1px solid #e3e8ef;border-radius:8px;padding:10px;margin:-2px 0 10px">
-   <div class="field"><label>증정품 이미지 업로드</label><label class="upload">＋ 증정품 이미지 선택<input id="smartGiftImageFile" type="file" accept="image/*"></label><div id="smartGiftImageName" style="font-size:11px;color:#68758a;margin-top:6px">이미지가 선택되지 않았어요.</div><div id="smartGiftImageList" class="photo-list" style="margin-top:6px"></div></div>
-   <div class="price-input-row"><div class="field"><label>이미지 높이 (px)</label><input id="smartGiftImageHeight" type="number" min="1" value="130"></div><div class="field"><label>이미지 하단 위치 조정 (px)</label><input id="smartGiftImageBottom" type="number" value="0"></div></div>
+   <div class="field"><label>증정품 이미지 업로드</label><label class="upload">＋ 증정품 이미지 선택<input id="smartGiftImageFile" type="file" accept="image/*"></label><div id="smartGiftImageName" hidden>이미지가 선택되지 않았어요.</div><div id="smartGiftImageList" class="photo-list" style="margin-top:6px"></div></div>
+   <div class="price-input-row"><div class="field"><label>높이</label><input id="smartGiftImageHeight" type="number" min="1" value="130"></div><div class="field"><label>하단 여백</label><input id="smartGiftImageBottom" type="number" value="0"></div></div>
    <button type="button" id="applySelectedGift">선택 항목에 증정품 적용</button>
   </div>
   </div>
   </div>
-  <div class="field"><label>이미지 업로드</label><div class="align-controls"><button type="button" id="photoCenter" class="active">가운데 정렬</button><button type="button" id="photoLeft">증정품 정렬</button></div>
-  <label class="photo-offset"><span>좌측 여백(px)</span><input id="photoOffset" type="number" step="1" value="0"></label>
-  <label class="upload">＋ 이미지 선택<input id="photos" type="file" accept="image/*" multiple></label><div id="photoList" class="photo-list"></div></div>
+  <div class="field"><label>이미지 업로드</label><label class="upload">＋ 이미지 선택<input id="photos" type="file" accept="image/*" multiple></label><div class="align-controls"><button type="button" id="photoCenter" class="active">가운데 정렬</button><button type="button" id="photoLeft">증정품 정렬</button></div>
+  <label class="photo-offset"><span>좌측 여백</span><input id="photoOffset" type="number" step="1" value="0"></label>
+  <div id="photoList" class="photo-list"></div></div>
   <div class="actions"><button id="download">PNG 다운로드</button><button id="saveOption" class="light">옵션 저장</button><button class="light" id="clearPhotos">초기화</button></div>
  </div>
  <div id="giftPane" class="pane hide">
@@ -294,15 +291,15 @@ dialog.cloud-password-card::backdrop{background:#15223866}
   <input id="giftDiscount" type="hidden" value="73">
   <div class="field"><label>기프트 뱃지</label><select id="giftIcon"><option value="box" data-src="./assets/gift-box.png">선물상자</option><option value="bag" data-src="./assets/gift-bag.png">쇼핑백</option><option value="purpleBloom" data-src="./assets/gift-purple-bloom.png">퍼플 블룸 선물상자</option></select></div>
   <div class="field"><label><input id="giftPriceToggle" type="checkbox" checked style="width:auto;margin-right:7px">가격 표시</label></div>
-  <div class="price-input-row"><div class="field"><label>정상가 타이틀</label><input id="giftNormalLabel" value="정상가"></div><div class="field"><label>정상가 (원)</label><input id="giftNormal" type="number" value="130800"></div></div>
-  <div class="price-input-row"><div class="field"><label>행사가 타이틀</label><input id="giftEventLabel" value="행사가"></div><div class="field"><label>행사가 (원)</label><input id="giftEvent" type="number" value="34900"></div></div>
+  <div class="price-input-row"><div class="field"><label>정상가</label><input id="giftNormalLabel" value="정상가"></div><div class="field"><label>가격</label><input id="giftNormal" type="number" value="130800"></div></div>
+  <div class="price-input-row"><div class="field"><label>행사가</label><input id="giftEventLabel" value="행사가"></div><div class="field"><label>가격</label><input id="giftEvent" type="number" value="34900"></div></div>
   <div class="field"><label><input id="giftExtraToggle" type="checkbox" checked style="width:auto;margin-right:7px">알림받기</label></div>
   <div id="giftExtraFields">
-   <div class="price-input-row"><div class="field"><label>알림받기 타이틀</label><input id="giftExtraLabel" value="알림받기"></div><div class="field"><label>알림받기 금액 (원)</label><input id="giftExtra" type="number" value="33900"></div></div>
+   <div class="price-input-row"><div class="field"><label>알림받기</label><input id="giftExtraLabel" value="알림받기"></div><div class="field"><label>가격</label><input id="giftExtra" type="number" value="33900"></div></div>
   </div>
-  <div class="field"><label>이미지 업로드</label><div class="align-controls"><button type="button" id="photoCenterGift" class="active">가운데 정렬</button><button type="button" id="photoLeftGift">좌측 정렬</button></div>
-  <label class="photo-offset"><span>좌측 여백(px)</span><input id="giftPhotoOffset" type="number" step="1" value="0"></label>
-  <label class="upload">＋ 이미지 선택<input id="giftPhotos" type="file" accept="image/*" multiple></label><div id="giftPhotoList" class="photo-list"></div></div>
+  <div class="field"><label>이미지 업로드</label><label class="upload">＋ 이미지 선택<input id="giftPhotos" type="file" accept="image/*" multiple></label><div class="align-controls"><button type="button" id="photoCenterGift" class="active">가운데 정렬</button><button type="button" id="photoLeftGift">좌측 정렬</button></div>
+  <label class="photo-offset"><span>좌측 여백</span><input id="giftPhotoOffset" type="number" step="1" value="0"></label>
+  <div id="giftPhotoList" class="photo-list"></div></div>
   <p style="font-size:12px;color:#54647a;margin:8px 0">PNG 4개를 다운로드합니다. 4번 파일에는 알림받기 금액이 표시됩니다.</p>
   <div class="actions"><button id="giftDownload" title="옵션번호와 가격 표시 조합별로 PNG 4개 다운로드">PNG 다운로드</button><button id="giftSaveOption" class="light">옵션 저장</button><button class="light" id="giftClearPhotos">초기화</button></div>
  </div>
@@ -737,12 +734,6 @@ function refreshPhotos(){
  const layers=photoLayers();
  boxes.forEach(box=>{
   box.innerHTML='';
-  if(layers.length>1){
-   const hint=document.createElement('div');
-   hint.className='layer-hint';
-   hint.textContent='목록 아래에 있는 이미지일수록 겹칠 때 앞에 보입니다.';
-   box.append(hint);
-  }
   layers.forEach(im=>{
   const row=document.createElement('div');row.className='photo-item layer-row';row.style.display='block';
   const top=document.createElement('div');top.style.display='flex';top.style.alignItems='center';top.style.gap='8px';
@@ -763,7 +754,7 @@ function refreshPhotos(){
   attachLayerDrag(row,handle,im,box);
   top.append(handle,duplicate,replace,del);
   const controls=document.createElement('div');controls.className='photo-controls';
-  [['높이(px)','targetHeight',im.targetHeight||400],['간격(px)','gapAfter',(im.gapAfter??DEFAULT_PHOTO_GAP)-DEFAULT_PHOTO_GAP],['하단 여백(px)','bottomMargin',im.bottomMargin??0]].forEach(([label,key,value])=>{
+  [['높이','targetHeight',im.targetHeight||400],['간격','gapAfter',(im.gapAfter??DEFAULT_PHOTO_GAP)-DEFAULT_PHOTO_GAP],['하단 여백','bottomMargin',im.bottomMargin??0]].forEach(([label,key,value])=>{
    const wrap=document.createElement('label');wrap.textContent=label;const input=document.createElement('input');input.type='number';input.min=key==='gapAfter'?'-1000':'0';input.step='1';input.value=value;
    input.addEventListener('input',()=>{im[key]=key==='gapAfter'?DEFAULT_PHOTO_GAP+(Number(input.value)||0):Math.max(0,Number(input.value)||0);draw();persistWorkspace()});
    wrap.append(input);controls.append(wrap);
@@ -1700,4 +1691,4 @@ canvas.addEventListener('pointermove',e=>{if(!drag)return;const q=point(e),pos=d
 canvas.addEventListener('pointerup',()=>drag=null);canvas.addEventListener('pointercancel',()=>drag=null);
 $('download').onclick=()=>{if(activeTemplate==='카쇼라')return kashora.download();selected=null;draw();const a=document.createElement('a');a.download=currentPngFilename();a.href=canvas.toDataURL('image/png');a.click()};
 // Cloud bootstrap initializes the UI after authentication and shared data load.
-</script><script src="./kashora.js?v=6"></script><script src="./supabase-app.js?v=37"></script></body></html>
+</script><script src="./kashora.js?v=7"></script><script src="./supabase-app.js?v=37"></script></body></html>

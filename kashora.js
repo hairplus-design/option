@@ -34,11 +34,11 @@ const kashora = (() => {
 
   function photoControl(photo,index,key,title,fallback,min) {
     const label=document.createElement('label'), input=document.createElement('input');
-    label.textContent=title+'(px)';
+    label.textContent=title;
     input.type='number';
     if(min!==undefined)input.min=min;
     input.value=photo[key];
-    input.setAttribute('aria-label','전구매 사은품 '+(index+1)+' '+title+'(px)');
+    input.setAttribute('aria-label','전구매 사은품 '+(index+1)+' '+title);
     input.oninput=()=>{
       const value=input.value===''?fallback:Number(input.value);
       photo[key]=min===undefined?value:Math.max(min,value);
@@ -69,7 +69,7 @@ const kashora = (() => {
         const row=document.createElement('div');
         row.className='k-gift-row';
         row.append(remove,photoControl(photo,index,'giftHeight','높이',80,1),
-          photoControl(photo,index,'giftBottom','하단 위치',0));
+          photoControl(photo,index,'giftBottom','하단 여백',0));
         if(index<gifts[key].length-1)row.append(photoControl(photo,index,'giftGap','간격',5,0));
         list.append(row);
       }else list.append(remove);
