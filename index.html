@@ -12,7 +12,9 @@
 @font-face{font-family:KBarun;font-weight:400;src:local("NanumBarunGothic"),local("나눔바른고딕"),url("https://cdn.jsdelivr.net/gh/moonspam/NanumBarunGothic@latest/NanumBarunGothicSubset.woff2")}
 @font-face{font-family:KBarun;font-weight:700;src:local("NanumBarunGothic Bold"),local("나눔바른고딕 Bold"),url("https://cdn.jsdelivr.net/gh/moonspam/NanumBarunGothic@latest/NanumBarunGothicBoldSubset.woff2")}
 .canvaswrap.kashora-preview{width:min(100%,876px,calc((100cqh - 16px) * 860 / 520 + 16px))}
-#kashoraFields input[type=checkbox]{width:auto;margin:0 6px 0 0;vertical-align:middle}
+#smartGiftImageList:empty,#smartGiftToggleWrap:has(#smartGiftControls.hide) + #applySelectedGift{display:none}
+#smartGiftAdjustments{margin:8px 0 0}
+#kashoraFields input[type=checkbox],#smartGiftToggleWrap input[type=checkbox]{width:auto;margin:0 6px 0 0;vertical-align:middle}
 .k-gifts{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:0 0 14px}
 .k-gifts>div{border:1px solid #dfe6f1;border-radius:8px;padding:10px;min-width:0}
 #kTierList:empty ~ .field{display:none}
@@ -259,6 +261,7 @@ dialog.cloud-password-card::backdrop{background:#15223866}
    <button type="button" id="applyKashoraGift">선택 항목에 사은품 적용</button>
   </div>
   <div id="standardFields">
+  <div class="field gift-option-row"><label id="naverExclusiveLabel"><input id="naverExclusiveToggle" type="checkbox" style="width:auto;margin-right:7px">네이버 단독</label></div>
   <div class="field"><label>제품명</label><textarea id="name" rows="2">단백질본드 트리트먼트 700ml
 + 단백질본드 샴푸 50mlx3</textarea></div>
   <div class="price-input-row"><div class="field"><label>정상가</label><input id="normalLabel" value="정상가"></div><div class="field"><label>가격</label><input id="normal" type="number" value="36600"></div></div>
@@ -268,14 +271,18 @@ dialog.cloud-password-card::backdrop{background:#15223866}
   <div class="price-input-row hide" id="extraRowInputs"><div class="field"><label>추가 타이틀</label><input id="extraLabel" value=""></div><div class="field"><label>가격</label><input id="extraPrice" type="number" value=""></div></div>
   <div class="field"><label>할인율 (%)</label><input id="discount" type="number" min="0" max="100" value="48"></div>
   <div class="field"><label>뱃지 추가</label><select id="lowerBadge"><option value="N배송" selected>N배송</option><option value="슈퍼적립">슈퍼적립</option><option value="오늘끝딜">오늘끝딜</option><option value="없음">없음</option></select></div>
-  <div id="smartGiftToggleWrap">
-  <div class="field" style="display:flex;align-items:center;gap:14px"><label style="margin:0"><input id="smartGiftToggle" type="checkbox" style="width:auto;margin-right:7px">사은품 표시</label><label id="naverExclusiveLabel" style="margin:0"><input id="naverExclusiveToggle" type="checkbox" style="width:auto;margin-right:7px">네이버 단독</label></div>
-  <div id="smartGiftControls" class="hide" style="border:1px solid #e3e8ef;border-radius:8px;padding:10px;margin:-2px 0 10px">
-   <div class="field"><label class="upload">＋ 사은품 이미지 선택<input id="smartGiftImageFile" type="file" accept="image/*"></label><div id="smartGiftImageName" hidden>이미지가 선택되지 않았어요.</div><div id="smartGiftImageList" class="photo-list" style="margin-top:6px"></div></div>
-   <div id="smartGiftAdjustments" class="price-input-row hide"><div class="field"><label>높이</label><input id="smartGiftImageHeight" type="number" min="1" value="130"></div><div class="field"><label>하단 여백</label><input id="smartGiftImageBottom" type="number" value="0"></div></div>
-   <button type="button" id="applySelectedGift">선택 항목에 사은품 적용</button>
+  <div id="smartGiftToggleWrap" class="k-gifts">
+   <div>
+    <label><input id="smartGiftToggle" type="checkbox">사은품 표시</label>
+    <div id="smartGiftControls" class="hide">
+     <label class="upload">＋ 이미지 추가<input id="smartGiftImageFile" type="file" accept="image/*"></label>
+     <div id="smartGiftImageName" hidden>이미지가 선택되지 않았어요.</div>
+     <div id="smartGiftImageList" class="photo-list"></div>
+     <div id="smartGiftAdjustments" class="price-input-row hide"><div class="field"><label>높이</label><input id="smartGiftImageHeight" type="number" min="1" value="130"></div><div class="field"><label>하단 여백</label><input id="smartGiftImageBottom" type="number" value="0"></div></div>
+    </div>
+   </div>
   </div>
-  </div>
+  <button type="button" id="applySelectedGift">선택 항목에 사은품 적용</button>
   </div>
   <div class="field"><label>이미지 업로드</label><label class="upload">＋ 이미지 선택<input id="photos" type="file" accept="image/*" multiple></label><div class="align-controls"><button type="button" id="photoCenter" class="active">가운데 정렬</button><button type="button" id="photoLeft">증정품 정렬</button></div>
   <label class="photo-offset"><span>좌측 여백</span><input id="photoOffset" type="number" step="1" value="0"></label>
