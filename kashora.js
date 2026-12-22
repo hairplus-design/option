@@ -2,9 +2,7 @@
 const kashora = (() => {
   const groups = { kAll: '전구매 사은품', kTier: '금액별 사은품' };
   const priceLabels = ['kNormalLabel','kDealLabel','kCouponLabel','kUnitLabel'];
-  const giftControls = keys => keys.includes('kTier') ? ['kTierHeight','kTierBottom'] : [];
-  const giftSettings = giftControls(Object.keys(groups));
-  const fields = ['kShowNo','kShowDetail','kSet','kItems','kNormal','kExtra','kDeal','kCoupon','kUnit','kAll','kTier',...priceLabels,...giftSettings];
+  const fields = ['kShowNo','kShowDetail','kSet','kItems','kNormal','kExtra','kDeal','kCoupon','kUnit','kAll','kTier',...priceLabels];
   const gifts = { kAll: [], kTier: [] };
   const defaultColor = '#507fdb', defaultBackground = '#edf1fc';
   let fontLoad, generation = 0;
@@ -24,10 +22,10 @@ const kashora = (() => {
   }
 
   function giftPhoto(data,values={}) {
-    if (data.kGift!=='kAll') return data;
+    const key=data.kGift;
     return {...data,
-      giftHeight:Math.max(1,Number(data.giftHeight ?? values.kAllHeight)||80),
-      giftBottom:Number(data.giftBottom ?? values.kAllBottom)||0,
+      giftHeight:Math.max(1,Number(data.giftHeight ?? values[key+'Height'])||80),
+      giftBottom:Number(data.giftBottom ?? values[key+'Bottom'])||0,
       giftGap:Math.max(0,Number(data.giftGap ?? 5))
     };
   }
@@ -38,7 +36,7 @@ const kashora = (() => {
     input.type='number';
     if(min!==undefined)input.min=min;
     input.value=photo[key];
-    input.setAttribute('aria-label','전구매 사은품 '+(index+1)+' '+title);
+    input.setAttribute('aria-label',groups[photo.kGift]+' '+(index+1)+' '+title);
     input.oninput=()=>{
       const value=input.value===''?fallback:Number(input.value);
       photo[key]=min===undefined?value:Math.max(min,value);
@@ -65,14 +63,12 @@ const kashora = (() => {
         gifts[key] = gifts[key].filter(p => p !== photo);
         refreshGifts(key); draw(); persistWorkspace();
       };
-      if(key==='kAll'){
-        const row=document.createElement('div');
-        row.className='k-gift-row';
-        row.append(remove,photoControl(photo,index,'giftHeight','높이',80,1),
-          photoControl(photo,index,'giftBottom','하단 여백',0));
-        if(index<gifts[key].length-1)row.append(photoControl(photo,index,'giftGap','간격',5,0));
-        list.append(row);
-      }else list.append(remove);
+      const row=document.createElement('div');
+      row.className='k-gift-row';
+      row.append(remove,photoControl(photo,index,'giftHeight','높이',80,1),
+        photoControl(photo,index,'giftBottom','하단 여백',0));
+      if(key==='kAll'&&index<gifts[key].length-1)row.append(photoControl(photo,index,'giftGap','간격',5,0));
+      list.append(row);
     }
   }
 
@@ -174,7 +170,7 @@ const kashora = (() => {
     restore(null);
     for (const id of fields) {
       if ($(id).type === 'checkbox') $(id).checked = id==='kShowNo' || id==='kShowDetail';
-      else $(id).value = priceLabels.includes(id) || giftSettings.includes(id) ? $(id).defaultValue : '';
+      else $(id).value = priceLabels.includes(id) ? $(id).defaultValue : '';
     }
     cfg.photoPos = {x:215,y:330};
     cfg.photoAlign = 'center';
@@ -200,14 +196,13 @@ const kashora = (() => {
     const keys=Object.keys(groups).filter(key=>$(key).checked && gifts[key].length);
     if (!keys.length) return null;
     const images=keys.flatMap(key=>gifts[key].map(({im,...photo})=>photo));
-    const settings=Object.fromEntries(giftControls(keys).map(id=>[id,$(id).value]));
-    return { template:'카쇼라', keys, images, settings, src:images[0].src,
+    return { template:'카쇼라', keys, images, src:images[0].src,
       name:keys.map(key=>groups[key]+' '+gifts[key].length+'개').join(' · '),
       numbers:new Map(giftNumbers) };
   }
 
   function mergeGifts(row,gift,uploads) {
-    const fields={...row.fields,...gift.settings};
+    const fields={...row.fields};
     for (const key of gift.keys) fields[key]=true;
     const photos=(row.photos||[]).filter(photo=>!gift.keys.includes(photo.kGift));
     return {fields,photos:[...photos,...uploads]};
@@ -333,11 +328,9 @@ const kashora = (() => {
           start+=w+photo.giftGap*scale;
         });
       }else{
-        const height=Math.max(1,Number(values.kTierHeight)||80);
-        const bottom=Number(values.kTierBottom)||0;
         const ready=list.filter(({im})=>im.naturalWidth && im.naturalHeight);
         const cell=available/Math.max(1,ready.length);
-        ready.forEach(({im},i)=>{
+        ready.forEach(({im,giftHeight:height,giftBottom:bottom},i)=>{
           const scale=Math.min(cell/im.naturalWidth,height/im.naturalHeight);
           const w=im.naturalWidth*scale,h=im.naturalHeight*scale;
           ctx.drawImage(im,x+padding+i*cell+(cell-w)/2,y+66-h/2-bottom,w,h);
