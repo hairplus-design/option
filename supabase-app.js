@@ -100,7 +100,8 @@
   }
 
   async function uploadAsset(src, knownPath = '') {
-    if (knownPath) return knownPath;
+    if (knownPath && (!src || src === knownPath)) return knownPath;
+    if (knownPath && await storedAsset(knownPath)) return knownPath;
     if (!src || !/^(data:|blob:|https?:)/i.test(src)) return src || '';
     const response = await fetch(src);
     if (!response.ok) throw new Error('이미지 데이터를 읽지 못했습니다.');
@@ -110,12 +111,22 @@
     const hash = [...new Uint8Array(digest)].map((n) => n.toString(16).padStart(2, '0')).join('');
     const ext = (blob.type.split('/')[1] || 'bin').replace('jpeg', 'jpg').replace(/[^a-z0-9]/gi, '');
     const path = `shared/${hash}.${ext || 'bin'}`;
+    if (await storedAsset(path)) return path;
     const { error } = await sb.storage.from(BUCKET).upload(path, blob, {
-      upsert: true,
+      upsert: false,
       contentType: blob.type || 'application/octet-stream'
     });
-    if (error) throw error;
+    // A simultaneous save can create the same content-addressed file first.
+    if (error && !(await storedAsset(path))) throw error;
     return path;
+  }
+
+  async function storedAsset(path) {
+    if (!path.startsWith('shared/')) return false;
+    const name = path.slice(7);
+    const { data, error } = await sb.storage.from(BUCKET).list('shared', { search: name });
+    if (error) throw error;
+    return data.some(file => file.name === name);
   }
 
   async function remoteOption(input) {
@@ -271,8 +282,8 @@
       .filter(path => typeof path === 'string' && /^shared\/[a-f0-9]{64}\.[a-z0-9]+$/.test(path));
   }
 
-  async function cleanDeletedAssets() {
-    if (!cleanupPaths.size) return;
+  async function assetReferences() {
+    const used = new Set();
     // Check all templates, including options created by other sessions.
     // Never treat a truncated PostgREST result as a complete reference list.
     let total, offset = 0;
@@ -287,13 +298,23 @@
       }
       for (const row of rows) {
         seen.add(row.id);
-        for (const path of optionPaths(row)) cleanupPaths.delete(path);
+        for (const path of optionPaths(row)) used.add(path);
+        // Preserve older records containing full signed URLs too.
+        for (const match of JSON.stringify(row).matchAll(/shared(?:\/|%2F)([a-f0-9]{64}\.[a-z0-9]+)/gi)) {
+          used.add('shared/' + match[1]);
+        }
       }
       offset += rows.length;
-    } while (offset < total && cleanupPaths.size);
-    if (!cleanupPaths.size || pending.size) return;
+    } while (offset < total);
     if (seen.size !== total) throw new Error('옵션 목록이 변경되었습니다. 다시 시도해 주세요.');
-    const paths = [...cleanupPaths];
+    return { used, seen };
+  }
+
+  async function cleanDeletedAssets() {
+    const { used } = await assetReferences();
+    for (const path of used) cleanupPaths.delete(path);
+    if (!cleanupPaths.size || pending.size) return;
+    const paths = [...cleanupPaths].slice(0, 100);
     const bucket = sb.storage.from(BUCKET);
     const result = await bucket.remove(paths);
     if (result.error) throw result.error;
@@ -327,6 +348,91 @@
     }
   }
 
+  const storageButton = $('cleanStorage');
+  function requireIdleStorage() {
+    if (!ready || writing || applyingGift || pending.size || cleanupPaths.size) {
+      throw new Error('저장을 완료한 후 다시 시도해 주세요.');
+    }
+  }
+
+  async function unusedImages() {
+    const candidates = new Map();
+    const cutoff = Date.now() - 60 * 60 * 1000;
+    for (let offset = 0; ; ) {
+      const { data, error } = await sb.storage.from(BUCKET).list('shared', {
+        limit: 100, offset, sortBy: { column: 'name', order: 'asc' }
+      });
+      if (error) throw error;
+      for (const file of data) {
+        if (!/^[a-f0-9]{64}\.(png|jpg|jpeg|webp|gif|avif)$/i.test(file.name)) continue;
+        if (!file.id || !(Date.parse(file.updated_at || file.created_at) < cutoff)) continue;
+        candidates.set('shared/' + file.name, file);
+      }
+      if (data.length < 100) break;
+      offset += data.length;
+    }
+    const { used, seen } = await assetReferences();
+    if (!seen.size || !used.size || [...syncedOptions.keys()].some(id => !seen.has(id))) {
+      throw new Error('저장된 옵션 목록을 확인할 수 없습니다. 새로고침 후 다시 시도해 주세요.');
+    }
+    for (const path of used) candidates.delete(path);
+    return { candidates, count: seen.size };
+  }
+
+  function imageSize(files) {
+    const bytes = files.reduce((sum, file) => sum + Number(file.metadata?.size || 0), 0);
+    return (bytes / 1000000).toFixed(2) + ' MB';
+  }
+
+  async function storageReview(approved) {
+    storageButton.disabled = true;
+    const deleted = [];
+    try {
+      requireIdleStorage();
+      cloudMessage('저장된 옵션과 서버 이미지를 대조하고 있습니다…');
+      const { candidates, count } = await unusedImages();
+      requireIdleStorage();
+      if (!approved) {
+        const summary = '옵션 ' + count + '개 확인 · 미사용 이미지 ' + candidates.size + '개 (' +
+          imageSize([...candidates.values()]) + ')';
+        if (!candidates.size) return showNotice('스토리지 정리', summary + ' · 최근 1시간 이내 파일은 제외했습니다.');
+        showAppDialog({
+          title: '미사용 이미지 정리', subject: summary, danger: true, action: '영구 삭제',
+          message: '저장된 옵션에서 사용하지 않는 파일만 삭제합니다. 최근 1시간 이내 파일은 제외했습니다. 삭제한 파일은 복구할 수 없습니다. 다른 사용자가 저장 중이면 취소해 주세요.',
+          onAccept() { void storageReview(candidates); }
+        });
+        return;
+      }
+      const paths = [...candidates.keys()].filter(path => {
+        const file = approved.get(path), current = candidates.get(path);
+        return file && file.id === current.id && file.updated_at === current.updated_at;
+      });
+      while (paths.length) {
+        const { used, seen } = await assetReferences();
+        requireIdleStorage();
+        if (seen.size !== count || !used.size) throw new Error('옵션이 변경됐습니다. 다시 검사해 주세요.');
+        const batch = paths.splice(0, 100).filter(path => !used.has(path));
+        if (!batch.length) continue;
+        const { data, error } = await sb.storage.from(BUCKET).remove(batch);
+        if (error) throw error;
+        const removed = new Set(data.map(file => file.name));
+        for (const path of batch) {
+          if (!removed.has(path)) continue;
+          signedAssetCache.delete(path);
+          deleted.push(candidates.get(path));
+        }
+        if (batch.some(path => !removed.has(path))) throw new Error('일부 파일 삭제를 확인할 수 없습니다. 삭제 권한을 확인해 주세요.');
+      }
+      showNotice('정리 완료', '미사용 이미지 ' + deleted.length + '개를 삭제했습니다. 확보 용량 ' + imageSize(deleted));
+    } catch (error) {
+      showNotice('스토리지 정리 중단', '삭제 확인 ' + deleted.length + '개. ' + (error.message || error));
+    } finally {
+      storageButton.disabled = false;
+      if (!writing && !pending.size && !cleanupPaths.size) cloudMessage('');
+    }
+  }
+  storageButton.onclick = () => storageReview();
+
   async function writeOptionsCache(raw) {
     const items = JSON.parse(raw);
     const nextIds = new Set(items.map(item => item.id));
@@ -342,7 +448,7 @@
       const prev = syncedOptions.get(item.id);
       if (prev && JSON.stringify(prev) === JSON.stringify(item)) continue;
       await ensureOrder(item.template);
-      let query;
+      let query, previous;
       if (prev) {
         const patch = {};
         if (prev.name !== item.name) patch.name = item.name;
@@ -350,10 +456,14 @@
         const edited = [...new Set([...Object.keys(prev), ...Object.keys(item)])].some(key =>
           key !== 'name' && key !== 'folder' && JSON.stringify(item[key]) !== JSON.stringify(prev[key]));
         if (edited) {
+          const before = await sb.from(OPTIONS).select(assetColumns + ',updated_at').eq('id', item.id).single();
+          if (before.error) throw before.error;
+          previous = before.data;
           const { id, name, template_key, folder_name, ...content } = await remoteOption(item);
           Object.assign(patch, content);
         }
         if (Object.keys(patch).length) query = sb.from(OPTIONS).update(patch).eq('id', item.id);
+        if (previous) query = query.eq('updated_at', previous.updated_at);
       } else {
         // Retry by ID only. A conflicting name in a different tab must not be overwritten.
         query = sb.from(OPTIONS).upsert(await remoteOption(item), { onConflict: 'id' });
@@ -361,6 +471,7 @@
       if (query) {
         const { error } = await query.select('id').single();
         if (error) throw error;
+        if (previous) for (const path of optionPaths(previous)) cleanupPaths.add(path);
       }
       syncedOptions.set(item.id, item);
     }
@@ -429,7 +540,7 @@
     } catch (error) {
       console.error('Supabase sync failed', error);
       $('retryCloudSave').hidden = false;
-      cloudMessage((pending.size ? '클라우드 저장 실패: ' : '옵션 삭제 후 서버 이미지 정리 실패: ') + (error.message || error), true);
+      cloudMessage((pending.size ? '클라우드 저장 실패: ' : '미사용 이미지 정리 실패: ') + (error.message || error), true);
     } finally {
       writing = false;
     }
@@ -505,6 +616,9 @@
           const { data, error } = await sb.from(OPTIONS).update(patch)
             .eq('id', row.id).eq('updated_at', row.updated_at).select('*').single();
           if (error) throw error;
+          for (const old of [row.gift_image_path, row.preview_path]) {
+            if (optionPaths(row).includes(old)) cleanupPaths.add(old);
+          }
           const updated = await localOption(data, preview);
           saved.set(item.id, updated);
           syncedOptions.set(item.id, updated);
@@ -520,12 +634,13 @@
         const current = JSON.parse(memoryOptionsValue);
         memoryOptionsValue = JSON.stringify(current.map(item => saved.get(item.id) || item));
       }
+      if (cleanupPaths.size) await flushPending();
     }
   };
 
   $('retryCloudSave').onclick = flushPending;
   window.addEventListener('beforeunload', event => {
-    if (!pending.size && !cleanupPaths.size && !applyingGift) return;
+    if (!pending.size && !cleanupPaths.size && !applyingGift && !storageButton.disabled) return;
     event.preventDefault();
     event.returnValue = true;
   });
