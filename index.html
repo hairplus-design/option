@@ -339,7 +339,7 @@ dialog.cloud-password-card::backdrop{background:#15223866}
    <div class="field"><label>배경 컬러</label><input id="giftGradientColor" type="color" value="#ececf8"></div>
   </div>
   <div class="actions"><button id="saveTemplate">템플릿 저장</button><button class="light" id="loadTemplate">저장본 불러오기</button></div>
-  <div class="field"><label>저장된 템플릿</label><select id="savedTemplates"><option value="">선택하세요</option></select></div>
+  <div class="field"><label id="savedTemplatesLabel" for="savedTemplates">저장된 템플릿</label><select id="savedTemplates"><option value="">선택하세요</option></select></div>
  </div>
 </section>
 <section class="preview">
@@ -946,6 +946,7 @@ $('kashoraThemeColor').oninput=e=>{cfg.kashoraTheme=e.target.value;draw();persis
 function restoreThemeColor(){
  $('themeColor').value=cfg.theme;
  syncBackgroundControls();
+ refreshSaved();
 }
 function syncBackgroundControls(){
  $('themeBackground').checked=!!cfg.themeBackground;
@@ -955,6 +956,7 @@ function syncBackgroundControls(){
 }
 $('themeBackground').onchange=e=>{
  cfg.themeBackground=e.target.checked;
+ refreshSaved();
  syncBackgroundControls();
  draw();persistWorkspace();
 };
@@ -966,7 +968,7 @@ function setBackgroundColor(color){
 }
 $('backgroundColor').oninput=e=>setBackgroundColor(e.target.value);
 $('linkBackgroundColor').onchange=e=>setBackgroundColor(e.target.checked?null:$('backgroundColor').value);
-function snapshot(){if(activeTemplate==='카쇼라')return {kashoraTheme:cfg.kashoraTheme,kashoraBackground:cfg.kashoraBackground};return {theme:cfg.theme,themeBackground:!!cfg.themeBackground,backgroundColor:cfg.backgroundColor||null,highlight:cfg.highlight,kashoraTheme:cfg.kashoraTheme,giftGradient:cfg.giftGradient,photoPos:cfg.photoPos,photoAlign:cfg.photoAlign,photoOffset:cfg.photoOffset,titlePos:cfg.titlePos}}
+function snapshot(){if(activeTemplate==='카쇼라')return {kashoraTheme:cfg.kashoraTheme,kashoraBackground:cfg.kashoraBackground};return {theme:cfg.theme,themeBackground:backgroundPresetsEnabled(),backgroundColor:cfg.backgroundColor||null,highlight:cfg.highlight,kashoraTheme:cfg.kashoraTheme,giftGradient:cfg.giftGradient,photoPos:cfg.photoPos,photoAlign:cfg.photoAlign,photoOffset:cfg.photoOffset,titlePos:cfg.titlePos}}
 let activeTemplate='스마트스토어';
 const templateStoreKey='optionStudioWorkspaceTabsV1';
 function serializeWorkspace(){
@@ -1005,7 +1007,33 @@ function restoreWorkspace(name){
 }
 document.querySelectorAll('#templateTabs button').forEach(b=>b.addEventListener('click',()=>{persistWorkspace();restoreWorkspace(b.dataset.template);$('tabProduct').click()}));
 ['name','normalLabel','normal','eventLabel','event','finalLabel','finalPrice','discount','templateName','themeColor','highlightColor','kashoraThemeColor','extraLabel','extraPrice','giftMainColor','giftGradientColor','giftTitle','giftContents','giftDiscount','giftNormalLabel','giftNormal','giftEventLabel','giftEvent','giftExtraLabel','giftExtra'].forEach(id=>$(id).addEventListener('input',persistWorkspace));
-function refreshSaved(){const s=JSON.parse(localStorage.getItem('optionStudioFixedTemplates')||'{}');$('savedTemplates').innerHTML='<option value="">선택하세요</option>'+Object.keys(s).map(k=>`<option>${k}</option>`).join('')}
+const presetPrefix='__optionStudioPreset_v1__';
+function backgroundPresetsEnabled(){
+ return activeTemplate==='스마트스토어' && cfg.themeBackground===true;
+}
+function savedPresets(){
+ return JSON.parse(localStorage.getItem('optionStudioFixedTemplates')||'{}');
+}
+function visiblePresets(templates){
+ const background=backgroundPresetsEnabled();
+ return Object.entries(templates).filter(([,preset])=>(preset?.themeBackground===true)===background);
+}
+function presetName(key){
+ return key.replace(/^__optionStudioPreset_v1__(bg|plain):/,'');
+}
+function presetKey(templates,name){
+ const existing=visiblePresets(templates).find(([key])=>presetName(key)===name);
+ if(existing)return existing[0];
+ if(backgroundPresetsEnabled())return presetPrefix+'bg:'+name;
+ // Legacy presets with a background may already occupy the unprefixed name.
+ return Object.hasOwn(templates,name)||name==='__proto__'?presetPrefix+'plain:'+name:name;
+}
+function refreshSaved(){
+ const label=backgroundPresetsEnabled()?'저장된 템플릿 (배경색 추가)':'저장된 템플릿';
+ $('savedTemplatesLabel').textContent=label;
+ const options=visiblePresets(savedPresets()).map(([key])=>new Option(presetName(key),key));
+ $('savedTemplates').replaceChildren(new Option('선택하세요',''),...options);
+}
 const uploadGuideKey='__optionStudioUploadGuide_v1__';
 function setupUploadGuide(load,save){
  const dialog=$('uploadGuideDialog'),editor=$('uploadGuideEditor');
@@ -1117,10 +1145,10 @@ function showNotice(title,message,subject=''){
 }
 $('saveTemplate').onclick=()=>{
  const name=$('templateName').value||'기본 고정 템플릿';
- if(name===uploadGuideKey||name.startsWith('__optionStudioOrder_v1__')||name.startsWith('__optionStudioFolders_v1__'))return showNotice('템플릿 저장','다른 템플릿 이름을 입력해 주세요.');
+ if(name===uploadGuideKey||name.startsWith(presetPrefix)||name.startsWith('__optionStudioOrder_v1__')||name.startsWith('__optionStudioFolders_v1__'))return showNotice('템플릿 저장','다른 템플릿 이름을 입력해 주세요.');
  try{
-  const templates=JSON.parse(localStorage.getItem('optionStudioFixedTemplates')||'{}');
-  templates[name]=snapshot();
+  const templates=savedPresets();
+  templates[presetKey(templates,name)]=snapshot();
   localStorage.setItem('optionStudioFixedTemplates',JSON.stringify(templates));
   refreshSaved();
  }catch(e){
@@ -1130,8 +1158,8 @@ $('saveTemplate').onclick=()=>{
  showNotice('템플릿 저장 완료','템플릿을 저장했습니다.',name);
 };
 $('loadTemplate').onclick=()=>{
- const s=JSON.parse(localStorage.getItem('optionStudioFixedTemplates')||'{}')[$('savedTemplates').value];
- if(!s)return;
+ const s=savedPresets()[$('savedTemplates').value];
+ if(!s||(s.themeBackground===true)!==backgroundPresetsEnabled())return;
  if(activeTemplate==='카쇼라'){
   cfg.kashoraTheme=s.kashoraTheme||s.theme||cfg.kashoraTheme;
   cfg.kashoraBackground=s.kashoraBackground||cfg.kashoraBackground;
@@ -1705,4 +1733,4 @@ canvas.addEventListener('pointermove',e=>{if(!drag)return;const q=point(e),pos=d
 canvas.addEventListener('pointerup',()=>drag=null);canvas.addEventListener('pointercancel',()=>drag=null);
 $('download').onclick=()=>{if(activeTemplate==='카쇼라')return kashora.download();selected=null;draw();const a=document.createElement('a');a.download=currentPngFilename();a.href=canvas.toDataURL('image/png');a.click()};
 // Cloud bootstrap initializes the UI after authentication and shared data load.
-</script><script src="./kashora.js?v=11"></script><script src="./supabase-app.js?v=37"></script></body></html>
+</script><script src="./kashora.js?v=11"></script><script src="./supabase-app.js?v=38"></script></body></html>

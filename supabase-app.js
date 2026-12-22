@@ -283,17 +283,22 @@
     if (error) throw error;
   });
 
-  async function writeTemplatesCache(raw) {
-    const obj = json(raw, {});
-    for (const [name, config] of Object.entries(obj)) {
+  // Queue each edited preset separately so saving one list never rewrites the other.
+  function queuePresetChanges(previous, raw) {
+    if (!ready || syncing) return;
+    const before = json(previous, {});
+    for (const [name, config] of Object.entries(json(raw, {}))) {
       if (name === uploadGuideKey || name.startsWith(orderPrefix) || name.startsWith(folderPrefix)) continue;
-      // The original site keeps saved color/layout presets in one shared list.
-      const { error } = await sb.from(TEMPLATES).upsert({
-        template_key: '스마트스토어', name, config,
-        updated_by: (await sb.auth.getUser()).data.user?.id
-      }, { onConflict: 'template_key,name' });
-      if (error) throw error;
+      if (JSON.stringify(before[name]) === JSON.stringify(config)) continue;
+      pending.set(keys.templates + ':' + name, async () => {
+        const { error } = await sb.from(TEMPLATES).upsert({
+          template_key: '스마트스토어', name, config,
+          updated_by: (await sb.auth.getUser()).data.user?.id
+        }, { onConflict: 'template_key,name' });
+        if (error) throw error;
+      });
     }
+    flushPending();
   }
 
   async function writeFoldersCache(raw) {
@@ -640,7 +645,6 @@
 
   function scheduleWrite(key, raw) {
     const writers = {
-      [keys.templates]: writeTemplatesCache,
       [keys.options]: writeOptionsCache,
       [keys.folders]: writeFoldersCache
     };
@@ -765,6 +769,12 @@
       if (this === localStorage && key === keys.options) {
         memoryOptionsValue = String(value);
         scheduleWrite(key, memoryOptionsValue);
+        return;
+      }
+      if (this === localStorage && key === keys.templates) {
+        const previous = originalGetItem.call(this, key);
+        originalSetItem.call(this, key, value);
+        queuePresetChanges(previous, String(value));
         return;
       }
       originalSetItem.call(this, key, value);
