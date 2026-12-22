@@ -150,8 +150,8 @@ dialog.cloud-password-card::backdrop{background:#15223866}
  </div>
 </dialog>
 <dialog id="giftBatchDialog" class="cloud-password-card" aria-labelledby="giftBatchHeading">
- <h2 id="giftBatchHeading">증정품 일괄 적용</h2>
- <div id="giftBatchSummary"><img id="giftBatchThumb" alt="증정품"><strong id="giftBatchName"></strong></div>
+ <h2 id="giftBatchHeading">사은품 일괄 적용</h2>
+ <div id="giftBatchSummary"><img id="giftBatchThumb" alt="사은품"><strong id="giftBatchName"></strong></div>
  <p id="giftBatchMessage" role="status"></p>
  <ul id="giftBatchNames"></ul>
  <div class="cloud-password-actions">
@@ -269,11 +269,11 @@ dialog.cloud-password-card::backdrop{background:#15223866}
   <div class="field"><label>할인율 (%)</label><input id="discount" type="number" min="0" max="100" value="48"></div>
   <div class="field"><label>뱃지 추가</label><select id="lowerBadge"><option value="N배송" selected>N배송</option><option value="슈퍼적립">슈퍼적립</option><option value="오늘끝딜">오늘끝딜</option><option value="없음">없음</option></select></div>
   <div id="smartGiftToggleWrap">
-  <div class="field" style="display:flex;align-items:center;gap:14px"><label style="margin:0"><input id="smartGiftToggle" type="checkbox" style="width:auto;margin-right:7px">증정품 표시</label><label id="naverExclusiveLabel" style="margin:0"><input id="naverExclusiveToggle" type="checkbox" style="width:auto;margin-right:7px">네이버 단독</label></div>
+  <div class="field" style="display:flex;align-items:center;gap:14px"><label style="margin:0"><input id="smartGiftToggle" type="checkbox" style="width:auto;margin-right:7px">사은품 표시</label><label id="naverExclusiveLabel" style="margin:0"><input id="naverExclusiveToggle" type="checkbox" style="width:auto;margin-right:7px">네이버 단독</label></div>
   <div id="smartGiftControls" class="hide" style="border:1px solid #e3e8ef;border-radius:8px;padding:10px;margin:-2px 0 10px">
-   <div class="field"><label>증정품 이미지 업로드</label><label class="upload">＋ 증정품 이미지 선택<input id="smartGiftImageFile" type="file" accept="image/*"></label><div id="smartGiftImageName" hidden>이미지가 선택되지 않았어요.</div><div id="smartGiftImageList" class="photo-list" style="margin-top:6px"></div></div>
-   <div class="price-input-row"><div class="field"><label>높이</label><input id="smartGiftImageHeight" type="number" min="1" value="130"></div><div class="field"><label>하단 여백</label><input id="smartGiftImageBottom" type="number" value="0"></div></div>
-   <button type="button" id="applySelectedGift">선택 항목에 증정품 적용</button>
+   <div class="field"><label class="upload">＋ 사은품 이미지 선택<input id="smartGiftImageFile" type="file" accept="image/*"></label><div id="smartGiftImageName" hidden>이미지가 선택되지 않았어요.</div><div id="smartGiftImageList" class="photo-list" style="margin-top:6px"></div></div>
+   <div id="smartGiftAdjustments" class="price-input-row hide"><div class="field"><label>높이</label><input id="smartGiftImageHeight" type="number" min="1" value="130"></div><div class="field"><label>하단 여백</label><input id="smartGiftImageBottom" type="number" value="0"></div></div>
+   <button type="button" id="applySelectedGift">선택 항목에 사은품 적용</button>
   </div>
   </div>
   </div>
@@ -361,10 +361,11 @@ let cfg={theme:'#7eaff1',themeBackground:false,backgroundColor:null,highlight:'#
 
 function refreshSmartGiftImageList(){
  const list=$('smartGiftImageList');if(!list)return;list.innerHTML='';
+ $('smartGiftAdjustments').classList.toggle('hide',!smartGiftImageData);
  if(!smartGiftImageData){return;}
  const row=document.createElement('div');row.className='photo-item';
- const thumb=document.createElement('img');thumb.src=smartGiftImageData;thumb.alt='증정품 이미지 미리보기';
- const name=document.createElement('span');name.textContent=$('smartGiftImageName').textContent||'증정품 이미지';
+ const thumb=document.createElement('img');thumb.src=smartGiftImageData;thumb.alt='사은품 이미지 미리보기';
+ const name=document.createElement('span');name.textContent=$('smartGiftImageName').textContent||'사은품 이미지';
  const remove=document.createElement('button');remove.type='button';remove.textContent='삭제';remove.onclick=()=>{smartGiftImage=null;smartGiftImageData='';window.optionStudioGiftPath='';$('smartGiftImageName').textContent='이미지가 선택되지 않았어요.';refreshSmartGiftImageList();draw();persistWorkspace()};
  row.append(thumb,name,remove);list.append(row);
 }
@@ -1408,7 +1409,7 @@ function updateSelectAllLabel(){
  const count=visible.filter(item=>selectedOptionIds.has(optionId(item))).length;
  $('applyKashoraGift').textContent=count?'선택한 '+count+'개에 사은품 적용':'선택 항목에 사은품 적용';
  $('applySelectedGift').hidden=activeTemplate!=='스마트스토어';
- $('applySelectedGift').textContent=count?'선택한 '+count+'개에 증정품 적용':'선택 항목에 증정품 적용';
+ $('applySelectedGift').textContent=count?'선택한 '+count+'개에 사은품 적용':'선택 항목에 사은품 적용';
 }
 async function decodeOptionPhotos(photos,signed){
  return Promise.all(photos.map(async photo=>{
@@ -1440,12 +1441,12 @@ batchDialog.addEventListener('cancel',e=>{if(batchClose.disabled)e.preventDefaul
 $('applyKashoraGift').onclick=$('applySelectedGift').onclick=()=>{
  const isKashora=activeTemplate==='카쇼라';
  if(!isKashora&&activeTemplate!=='스마트스토어')return;
- const heading=isKashora?'사은품 일괄 적용':'증정품 일괄 적용';
+ const heading='사은품 일괄 적용';
  $('giftBatchHeading').textContent=heading;
  const targets=visibleOptions().filter(item=>selectedOptionIds.has(optionId(item)));
  if(!targets.length)return showNotice(heading,'현재 목록에서 적용할 옵션을 체크해 주세요.');
  if(!isKashora&&(!$('smartGiftToggle').checked||!smartGiftImage?.naturalWidth||!smartGiftImageData)){
-  return showNotice('증정품 일괄 적용','상품 정보에서 증정품 표시를 켜고 증정품 이미지를 선택해 주세요.');
+  return showNotice('사은품 일괄 적용','상품 정보에서 사은품 표시를 켜고 사은품 이미지를 선택해 주세요.');
  }
  const gift=isKashora?kashora.batchGift():{
   image:smartGiftImage,src:smartGiftImageData,path:window.optionStudioGiftPath||'',
@@ -1461,7 +1462,7 @@ $('applyKashoraGift').onclick=$('applySelectedGift').onclick=()=>{
  $('giftBatchName').textContent=gift.name;
  message.textContent=isKashora
   ?'선택한 '+targets.length+'개 옵션에서 위 사은품만 교체하고 표시합니다. 다른 종류의 사은품과 제품·가격은 유지됩니다.'
-  :'선택한 '+targets.length+'개 옵션에 증정품을 표시하고 저장합니다. 기존 증정품은 교체됩니다. (높이 '+gift.height+'px, 하단 위치 '+gift.bottom+'px)';
+  :'선택한 '+targets.length+'개 옵션에 사은품을 표시하고 저장합니다. 기존 사은품은 교체됩니다. (높이 '+gift.height+'px, 하단 위치 '+gift.bottom+'px)';
  list(targets);
  batchClose.textContent='취소';
  batchConfirm.hidden=false;
@@ -1477,13 +1478,13 @@ $('applyKashoraGift').onclick=$('applySelectedGift').onclick=()=>{
    list(failed);
    message.textContent=failed.length
     ?done+'개 저장 완료. 아래 '+failed.length+'개는 저장을 확인하지 못했습니다. 새로고침 후 해당 항목을 확인해 주세요.'
-    :done+'개 옵션에 '+(isKashora?'사은품':'증정품')+'을 적용하고 저장했습니다.';
+    :done+'개 옵션에 사은품을 적용하고 저장했습니다.';
    for(const item of targets)if(!failed.includes(item))selectedOptionIds.delete(optionId(item));
    renderSavedOptions();
    batchConfirm.hidden=true;
    batchClose.textContent='닫기';
   }catch(error){
-   message.textContent=error.message||'증정품을 적용하지 못했습니다. 다시 시도해 주세요.';
+   message.textContent=error.message||'사은품을 적용하지 못했습니다. 다시 시도해 주세요.';
   }finally{batchClose.disabled=batchConfirm.disabled=false}
  };
  batchDialog.showModal();
