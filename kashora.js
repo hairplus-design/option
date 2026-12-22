@@ -2,7 +2,9 @@
 const kashora = (() => {
   const groups = { kAll: '전구매 사은품', kTier: '금액별 사은품' };
   const priceLabels = ['kNormalLabel','kDealLabel','kCouponLabel','kUnitLabel'];
-  const fields = ['kShowNo','kShowDetail','kSet','kItems','kNormal','kExtra','kDeal','kCoupon','kUnit','kAll','kTier',...priceLabels];
+  const giftControls = keys => keys.flatMap(key=>[key+'Height',key+'Bottom']);
+  const giftSettings = giftControls(Object.keys(groups));
+  const fields = ['kShowNo','kShowDetail','kSet','kItems','kNormal','kExtra','kDeal','kCoupon','kUnit','kAll','kTier',...priceLabels,...giftSettings];
   const gifts = { kAll: [], kTier: [] };
   const defaultColor = '#507fdb', defaultBackground = '#edf1fc';
   let fontLoad, generation = 0;
@@ -139,7 +141,7 @@ const kashora = (() => {
     restore(null);
     for (const id of fields) {
       if ($(id).type === 'checkbox') $(id).checked = id==='kShowNo' || id==='kShowDetail';
-      else $(id).value = priceLabels.includes(id) ? $(id).defaultValue : '';
+      else $(id).value = priceLabels.includes(id) || giftSettings.includes(id) ? $(id).defaultValue : '';
     }
     cfg.photoPos = {x:215,y:330};
     cfg.photoAlign = 'center';
@@ -165,13 +167,14 @@ const kashora = (() => {
     const keys=Object.keys(groups).filter(key=>$(key).checked && gifts[key].length);
     if (!keys.length) return null;
     const images=keys.flatMap(key=>gifts[key].map(({im,...photo})=>photo));
-    return { template:'카쇼라', keys, images, src:images[0].src,
+    const settings=Object.fromEntries(giftControls(keys).map(id=>[id,$(id).value]));
+    return { template:'카쇼라', keys, images, settings, src:images[0].src,
       name:keys.map(key=>groups[key]+' '+gifts[key].length+'개').join(' · '),
       numbers:new Map(giftNumbers) };
   }
 
   function mergeGifts(row,gift,uploads) {
-    const fields={...row.fields};
+    const fields={...row.fields,...gift.settings};
     for (const key of gift.keys) fields[key]=true;
     const photos=(row.photos||[]).filter(photo=>!gift.keys.includes(photo.kGift));
     return {fields,photos:[...photos,...uploads]};
@@ -277,12 +280,20 @@ const kashora = (() => {
       ctx.save();ctx.beginPath();ctx.roundRect(x,y,width,109,10);ctx.clip();
       rect(x,y,width,109,'white');rect(x,y,width,23,brown);
       text(groups[key],x+width/2,y+17,kr(700,14),'white',width-8,'center');
-      const cell=(width-12)/Math.max(1,list.length);
-      list.forEach(({im},i)=>{
-        if (!im.naturalWidth) return;
-        const scale=Math.min(cell/im.naturalWidth,80/im.naturalHeight);
+      const padding=key==='kAll'?14:6;
+      const available=width-2*padding;
+      const height=Math.max(1,Number(values[key+'Height'])||80);
+      const bottom=Number(values[key+'Bottom'])||0;
+      const ready=list.filter(({im})=>im.naturalWidth && im.naturalHeight);
+      const cell=available/Math.max(1,ready.length);
+      ctx.beginPath();ctx.rect(x+padding,y+23,available,86);ctx.clip();
+      ready.forEach(({im},i)=>{
+        const scale=Math.min(cell/im.naturalWidth,height/im.naturalHeight);
         const w=im.naturalWidth*scale,h=im.naturalHeight*scale;
-        ctx.drawImage(im,x+6+cell*(i+0.5)-w/2,y+66-h/2,w,h);
+        // Anchor the outer images to the padding and center single gifts.
+        const align=key==='kAll' && ready.length>1 ? i/(ready.length-1) : 0.5;
+        const start=x+padding+i*cell+(cell-w)*align;
+        ctx.drawImage(im,start,y+66-h/2-bottom,w,h);
       });
       ctx.restore();
       ctx.strokeStyle=brown;ctx.lineWidth=1;ctx.beginPath();ctx.roundRect(x+.5,y+.5,width-1,108,10);ctx.stroke();
@@ -305,7 +316,7 @@ const kashora = (() => {
       text(value,613,y,font,fill,198);
       const w=Math.min(198,ctx.measureText(value).width);
       text('원',614+w,y,kr(bold?700:300,20),fill,25);
-      if(!bold)rect(460,y-8,178+w,1,fill);
+      if(!bold)rect(613,y-8,w+1+Math.min(25,ctx.measureText('원').width),1,fill);
     }
     // Align the bottom of the 36px unit price box with the gift boxes at y=492.
     ctx.save();
@@ -316,8 +327,8 @@ const kashora = (() => {
     rect(464,405,141,36,color);
     text(labelFor('kUnit'),534.5,431,kr(700,21),'#fff',130,'center');
     const unit=(+values.kUnit||0).toLocaleString('ko-KR');
-    text(unit,638,434,num(700,40),color,174);
-    text('원',639+Math.min(ctx.measureText(unit).width,174),434,kr(700,28),color,30);
+    text(unit,638,438,num(700,40),color,174);
+    text('원',639+Math.min(ctx.measureText(unit).width,174),438,kr(700,28),color,30);
     ctx.restore();
     if(!showDetail)return;
     rect(430,467,430,53,color);

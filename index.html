@@ -15,6 +15,8 @@
 #kashoraFields input[type=checkbox]{width:auto;margin:0 6px 0 0;vertical-align:middle}
 .k-gifts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 14px}
 .k-gifts>div{border:1px solid #dfe6f1;border-radius:8px;padding:10px;min-width:0}
+.k-gifts .field{margin:10px 0 0}
+.k-gifts .field label{font-size:11px}
 .k-gifts .upload{padding:8px 3px;font-size:12px;margin:8px 0 0}
 .k-files{display:flex;flex-wrap:wrap;gap:5px}
 .k-files button{margin-top:6px;position:relative;border:1px solid #dfe6f1;background:white;cursor:pointer;border-radius:6px;width:54px;height:58px;padding:3px}
@@ -240,10 +242,16 @@ dialog.cloud-password-card::backdrop{background:#15223866}
    </div>
    <div class="k-gifts">
     <div><label><input id="kAll" type="checkbox" checked>전구매 사은품</label>
-     <div id="kAllBox"><label class="upload">＋ 이미지 추가<input id="kAllFile" type="file" accept="image/*" multiple></label><div class="k-files" id="kAllList"></div></div>
+     <div id="kAllBox"><label class="upload">＋ 이미지 추가<input id="kAllFile" type="file" accept="image/*" multiple></label><div class="k-files" id="kAllList"></div>
+      <div class="field"><label for="kAllHeight">이미지 높이 (px)</label><input id="kAllHeight" type="number" min="1" value="80"></div>
+      <div class="field"><label for="kAllBottom">하단 위치 조정 (px)</label><input id="kAllBottom" type="number" value="0"></div>
+     </div>
     </div>
     <div><label><input id="kTier" type="checkbox" checked>금액별 사은품</label>
-     <div id="kTierBox"><label class="upload">＋ 이미지 추가<input id="kTierFile" type="file" accept="image/*" multiple></label><div class="k-files" id="kTierList"></div></div>
+     <div id="kTierBox"><label class="upload">＋ 이미지 추가<input id="kTierFile" type="file" accept="image/*" multiple></label><div class="k-files" id="kTierList"></div>
+      <div class="field"><label for="kTierHeight">이미지 높이 (px)</label><input id="kTierHeight" type="number" min="1" value="80"></div>
+      <div class="field"><label for="kTierBottom">하단 위치 조정 (px)</label><input id="kTierBottom" type="number" value="0"></div>
+     </div>
     </div>
    </div>
    <button type="button" id="applyKashoraGift">선택 항목에 사은품 적용</button>
@@ -1689,4 +1697,4 @@ canvas.addEventListener('pointermove',e=>{if(!drag)return;const q=point(e),pos=d
 canvas.addEventListener('pointerup',()=>drag=null);canvas.addEventListener('pointercancel',()=>drag=null);
 $('download').onclick=()=>{if(activeTemplate==='카쇼라')return kashora.download();selected=null;draw();const a=document.createElement('a');a.download=currentPngFilename();a.href=canvas.toDataURL('image/png');a.click()};
 // Cloud bootstrap initializes the UI after authentication and shared data load.
-</script><script src="./kashora.js?v=4"></script><script src="./supabase-app.js?v=37"></script></body></html>
+</script><script src="./kashora.js?v=5"></script><script src="./supabase-app.js?v=37"></script></body></html>
