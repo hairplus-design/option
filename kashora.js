@@ -140,7 +140,7 @@ const kashora = (() => {
     canvas.parentElement.classList.toggle('kashora-preview', enabled);
     if (!enabled) return state;
     fontLoad ??= Promise.allSettled(['italic 700 22px KSerif','500 25px KNumber','700 30px KNumber',
-      'italic 900 48px KNumber','300 20px KBarun','400 25px KBarun','700 20px KBarun']
+      'italic 800 48px KNumber','italic 900 28px KNumber','300 20px KBarun','400 25px KBarun','700 20px KBarun']
       .map(font => document.fonts.load(font))).then(() => { if (activeTemplate === '카쇼라') draw(); });
     const old = state?.fields || {};
     const values = state && !('kSet' in old) ? {
@@ -290,7 +290,7 @@ const kashora = (() => {
     const normal=Number(values.kNormal), coupon=Number(values.kCoupon);
     const rate=normal>0 && values.kCoupon!=='' && Number.isFinite(coupon) ? Math.round((normal-coupon)*100/normal) : 0;
     const discount=String(Math.max(0,Math.min(100,rate)));
-    ctx.font=num('italic 900',48);
+    ctx.font=num('italic 800',48);
     const dw=Math.min(ctx.measureText(discount).width,62);
     text(discount,363-(dw+27)/2,93,ctx.font,'white',62);
     text('%',363+(dw-27)/2,93,num('italic 900',28),'white',27);

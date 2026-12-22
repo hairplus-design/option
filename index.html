@@ -7,6 +7,7 @@
 @font-face{font-family:KSerif;font-weight:700;font-style:italic;src:local("Noto Serif Bold Italic"),url("https://cdn.jsdelivr.net/npm/@fontsource/noto-serif@5/files/noto-serif-latin-700-italic.woff2")}
 @font-face{font-family:KNumber;font-weight:500;font-style:normal;src:local("Montserrat Medium"),url("https://cdn.jsdelivr.net/npm/@fontsource/montserrat@5/files/montserrat-latin-500-normal.woff2")}
 @font-face{font-family:KNumber;font-weight:700;font-style:normal;src:local("Montserrat Bold"),url("https://cdn.jsdelivr.net/npm/@fontsource/montserrat@5/files/montserrat-latin-700-normal.woff2")}
+@font-face{font-family:KNumber;font-weight:800;font-style:italic;src:local("Montserrat ExtraBold Italic"),url("https://cdn.jsdelivr.net/npm/@fontsource/montserrat@5/files/montserrat-latin-800-italic.woff2")}
 @font-face{font-family:KNumber;font-weight:900;font-style:italic;src:local("Montserrat Black Italic"),url("https://cdn.jsdelivr.net/npm/@fontsource/montserrat@5/files/montserrat-latin-900-italic.woff2")}
 @font-face{font-family:KBarun;font-weight:300;src:local("NanumBarunGothic Light"),local("나눔바른고딕 Light"),url("https://cdn.jsdelivr.net/gh/moonspam/NanumBarunGothic@latest/NanumBarunGothicLightSubset.woff2")}
 @font-face{font-family:KBarun;font-weight:400;src:local("NanumBarunGothic"),local("나눔바른고딕"),url("https://cdn.jsdelivr.net/gh/moonspam/NanumBarunGothic@latest/NanumBarunGothicSubset.woff2")}
@@ -1704,4 +1705,4 @@ canvas.addEventListener('pointermove',e=>{if(!drag)return;const q=point(e),pos=d
 canvas.addEventListener('pointerup',()=>drag=null);canvas.addEventListener('pointercancel',()=>drag=null);
 $('download').onclick=()=>{if(activeTemplate==='카쇼라')return kashora.download();selected=null;draw();const a=document.createElement('a');a.download=currentPngFilename();a.href=canvas.toDataURL('image/png');a.click()};
 // Cloud bootstrap initializes the UI after authentication and shared data load.
-</script><script src="./kashora.js?v=10"></script><script src="./supabase-app.js?v=37"></script></body></html>
+</script><script src="./kashora.js?v=11"></script><script src="./supabase-app.js?v=37"></script></body></html>
