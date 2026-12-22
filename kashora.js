@@ -68,9 +68,10 @@ const kashora = (() => {
 
   for (const id of fields) $(id).addEventListener('input', () => {
     toggleFields();
-    if (['kNormal','kCoupon','kDeal','kExtra'].includes(id)) {
+    const saleId = $('kExtra').checked ? 'kDeal' : 'kCoupon';
+    if (id === 'kNormal' || id === saleId) {
       const normal = +$('kNormal').value;
-      const sale = +$($('kExtra').checked ? 'kDeal' : 'kCoupon').value;
+      const sale = +$(saleId).value;
       $('kDiscount').value = normal && sale ? Math.max(0,Math.round((1-sale/normal)*100)) : 0;
     }
     draw(); persistWorkspace();
