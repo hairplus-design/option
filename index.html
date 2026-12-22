@@ -997,7 +997,7 @@ function serializeWorkspace(){
 function persistWorkspace(){try{const all=JSON.parse(localStorage.getItem(templateStoreKey)||'{}');all[activeTemplate]=serializeWorkspace();localStorage.setItem(templateStoreKey,JSON.stringify(all))}catch(e){}}
 let firstGiftOpen=true;
 function restoreWorkspace(name){
- activeOptionFolder='__all__';
+ setOptionFolder('__all__',name);
  const loadToken=++photoLoadToken;
  activeTemplate=name;
  $('art').parentElement.classList.toggle('gift-preview',name==='선물세트');
@@ -1215,6 +1215,10 @@ const savedOptionsKey='optionStudioSavedOptionsV1';
 const savedFoldersKey='optionStudioSavedOptionFoldersV1';
 let activeOptionFolder='__all__';
 const selectedOptionIds=new Set();
+function setOptionFolder(id,template=activeTemplate){
+ if(id!==activeOptionFolder||template!==activeTemplate)selectedOptionIds.clear();
+ activeOptionFolder=id;
+}
 function getSavedOptions(){try{return JSON.parse(localStorage.getItem(savedOptionsKey)||'[]')}catch(e){return []}}
 function getOptionFolders(){try{const v=JSON.parse(localStorage.getItem(savedFoldersKey)||'{}');return Array.isArray(v[activeTemplate])?v[activeTemplate]:[]}catch(e){return []}}
 function saveOptionFolders(folders){const v=JSON.parse(localStorage.getItem(savedFoldersKey)||'{}');v[activeTemplate]=folders;localStorage.setItem(savedFoldersKey,JSON.stringify(v))}
@@ -1290,7 +1294,7 @@ function moveOptionFolder(source,target){
   parents.set(source,target);
  }
  saveFolderParents(parents);
- activeOptionFolder=source;
+ setOptionFolder(source);
  renderSavedOptions();
 }
 function dropOptionsInFolder(event,id){
@@ -1307,7 +1311,7 @@ function dropOptionsInFolder(event,id){
  moving.forEach(item=>item.folder=id==='__none__'||id==='__all__'?'':id);
  localStorage.setItem(savedOptionsKey,JSON.stringify(arr));
  moving.forEach(item=>selectedOptionIds.delete(optionId(item)));
- activeOptionFolder=id;
+ setOptionFolder(id);
  renderSavedOptions();
 }
 let folderHoverTimer;
@@ -1327,7 +1331,7 @@ function renderOptionFolders(){
   b.classList.toggle('active',id===activeOptionFolder);
   b.classList.toggle('ancestor',id!==activeOptionFolder&&path.includes(id));
   b.setAttribute('aria-pressed',String(id===activeOptionFolder));
-  b.onclick=()=>{activeOptionFolder=id;renderSavedOptions()};
+  b.onclick=()=>{setOptionFolder(id);renderSavedOptions()};
   if(folder){
    b.draggable=true;
    b.ondragend=()=>box.querySelectorAll('.drop-target').forEach(el=>el.classList.remove('drop-target'));
@@ -1647,7 +1651,7 @@ $('createOptionFolder').onclick=()=>{
    parents.set(name,parent);
    saveFolderParents(parents);
   }
-  activeOptionFolder=name;
+  setOptionFolder(name);
   renderSavedOptions();
  }});
 };
@@ -1674,7 +1678,7 @@ $('deleteOptionFolder').onclick=()=>{
    }
    if(parent||children.length)saveFolderParents(parents);
    saveOptionFolders(getOptionFolders().filter(f=>f!==folder));
-   activeOptionFolder=parent||'__all__';
+   setOptionFolder(parent||'__all__');
    renderSavedOptions();
   }
  });
