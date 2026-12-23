@@ -1385,11 +1385,14 @@ function renderOptionFolders(){
  addChip(box,'__none__','미분류');
  showChildren(path);
 }
-// Number each template before folder and selection filters.
+// Keep each folder’s numbering stable in All and in partial downloads.
 function savedOptionEntries(){
- let position=0;
+ const counts=new Map();
  return getSavedOptions().filter(item=>(item.template||'스마트스토어')===activeTemplate).map(item=>{
-  const number=String(++position).padStart(2,'0');
+  const folder=item.folder||'';
+  const position=(counts.get(folder)||0)+1;
+  counts.set(folder,position);
+  const number=String(position).padStart(2,'0');
   const filename=(number?number+'_':'')+(item.name||'option')+'.png';
   return {item,number,filename};
  });
