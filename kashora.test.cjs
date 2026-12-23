@@ -29,6 +29,7 @@ const document={fonts:{load:async()=>{}},body:{appendChild:noop},createElement:t
 const cfg={photoPos:{x:215,y:330}},photos=[],activeTemplate='카쇼라',workspaceOptionName='',draw=noop,persistWorkspace=noop;
 class Image {naturalWidth=150;naturalHeight=200}
 let photoOrigin;
+const drawProductPhoto=(ctx,...args)=>ctx.drawImage(...args);
 const paintPhotoLayers=(ctx,layers,x)=>{photoOrigin=x};
 const k=eval(fs.readFileSync(__dirname+'/kashora.js','utf8')+'\nkashora');
 const setPhotoAlign=noop;

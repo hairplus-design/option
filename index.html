@@ -208,6 +208,7 @@ dialog.cloud-password-card::backdrop{background:#15223866}
   </div>
  </form>
 </dialog>
+<script src="./photo-resize.js?v=1"></script>
 <script src="./option-name.js?v=2"></script>
 <dialog id="cloudPasswordModal" class="cloud-password-card" aria-label="비밀번호 설정">
  <form id="cloudPasswordForm">
@@ -522,7 +523,7 @@ function renderProduct(canvas,activeTemplate,cfg,photos,smartGiftImage,$){
    const ix=giftX+(giftW-iw)/2;
    const bottomOffset=Number($('smartGiftImageBottom').value)||0;
    const iy=giftY+innerH-(innerH-ih)/2-ih-bottomOffset;
-   ctx.drawImage(smartGiftImage,ix,iy,iw,ih);
+   drawProductPhoto(ctx,smartGiftImage,ix,iy,iw,ih);
   }
   ctx.restore();
   ctx.save();ctx.beginPath();ctx.roundRect(giftX,giftY+giftH-titleH,giftW,titleH,[0,0,10,10]);ctx.fillStyle='#0076e0';ctx.fill();
@@ -633,7 +634,7 @@ const DEFAULT_PHOTO_GAP=10;
 // Draw in list order so lower rows cover earlier photos.
 function paintPhotoLayers(ctx,items,origin,bottom){
  for(const {im,x,w,h} of items){
-  ctx.drawImage(im,origin+x,bottom-h-Math.max(0,Number(im.bottomMargin)||0),w,h);
+  drawProductPhoto(ctx,im,origin+x,bottom-h-Math.max(0,Number(im.bottomMargin)||0),w,h);
  }
 }
 function photoLayers(){
@@ -1606,12 +1607,22 @@ function hasPhotoGuide(image,pos){
  }
  return hits>30&&hits>misses;
 }
-async function smartDownloadBlob(item,blob){
+async function smartDownloadBlob(item,readPreview){
+ // Reuse full-size PNGs already rendered with the new filter.
+ if(item.cfg?.photoRenderVersion===1)return readPreview();
+ if(item.fields&&item.cfg&&(item.photos?.length||item.fields.smartGiftToggle)){
+  try{return await rebuildSmartPng(item)}
+  catch(error){console.warn('Using saved PNG because an original could not be loaded',error)}
+ }
+ const blob=await readPreview();
  if(!item.cfg?.photoPos||!item.fields)return blob;
  const image=await createImageBitmap(blob);
  try{
   if(!hasPhotoGuide(image,item.cfg.photoPos))return blob;
  }finally{image.close()}
+ return rebuildSmartPng(item);
+}
+async function rebuildSmartPng(item){
  const photos=item.photos||[];
  const giftPath=item.fields.smartGiftToggle&&(item.smartGiftImagePath||item.smartGiftImage);
  const paths=photos.map(photo=>photo.storagePath||photo.src);
@@ -1624,6 +1635,7 @@ async function smartDownloadBlob(item,blob){
   gift.src=signed.get(giftPath)||giftPath;
   await gift.decode();
  }
+ await document.fonts.ready;
  const png=await renderGiftPreview({photos,fields:item.fields,config:item.cfg},gift,signed);
  return (await fetch(png)).blob();
 }
@@ -1744,7 +1756,7 @@ $('downloadSelectedOptions').onclick=()=>{
   setTimeout(()=>{a.click();a.remove()},i*250);
  });
 };
-function captureOption(name){if(activeTemplate==='카쇼라')return kashora.pack(true,giftNumbers.get(name)||'01');const fields={};['name','normalLabel','normal','eventLabel','event','finalLabel','finalPrice','discount','templateName','themeColor','highlightColor','kashoraThemeColor','extraRowToggle','extraLabel','extraPrice','lowerBadge','smartGiftToggle','naverExclusiveToggle','smartGiftImageHeight','smartGiftImageBottom','giftMainColor','giftGradientColor','giftOptionNoToggle','giftMainColor','giftGradientColor','giftTitle','giftContents','giftDiscount','giftIcon','giftPriceToggle','giftNormalLabel','giftNormal','giftEventLabel','giftEvent','giftExtraToggle','giftExtraLabel','giftExtra'].forEach(id=>fields[id]=$(id).type==='checkbox'?$(id).checked:$(id).value);const savedPhotos=photos.map(im=>{const c=document.createElement('canvas');c.width=im.naturalWidth||im.width;c.height=im.naturalHeight||im.height;c.getContext('2d').drawImage(im,0,0);return {src:c.toDataURL('image/png'),storagePath:im._storagePath||'',name:im._name||im.name||'',targetHeight:im.targetHeight||400,gapAfter:im.gapAfter??DEFAULT_PHOTO_GAP,bottomMargin:im.bottomMargin??0}});return {template:activeTemplate,fields,cfg:JSON.parse(JSON.stringify(activeTemplate==='선물세트'?{...cfg,giftIcon:fields.giftIcon}:cfg)),smartGiftImagePath:window.optionStudioGiftPath||'',smartGiftImage:smartGiftImageData||(smartGiftImage?smartGiftImage.src:''),smartGiftImageName:$('smartGiftImageName').textContent,photos:savedPhotos,preview:activeTemplate==='선물세트'?'':smartProductPng()}}
+function captureOption(name){if(activeTemplate==='카쇼라')return kashora.pack(true,giftNumbers.get(name)||'01');const fields={};['name','normalLabel','normal','eventLabel','event','finalLabel','finalPrice','discount','templateName','themeColor','highlightColor','kashoraThemeColor','extraRowToggle','extraLabel','extraPrice','lowerBadge','smartGiftToggle','naverExclusiveToggle','smartGiftImageHeight','smartGiftImageBottom','giftMainColor','giftGradientColor','giftOptionNoToggle','giftMainColor','giftGradientColor','giftTitle','giftContents','giftDiscount','giftIcon','giftPriceToggle','giftNormalLabel','giftNormal','giftEventLabel','giftEvent','giftExtraToggle','giftExtraLabel','giftExtra'].forEach(id=>fields[id]=$(id).type==='checkbox'?$(id).checked:$(id).value);const savedPhotos=photos.map(im=>{const c=document.createElement('canvas');c.width=im.naturalWidth||im.width;c.height=im.naturalHeight||im.height;c.getContext('2d').drawImage(im,0,0);return {src:c.toDataURL('image/png'),storagePath:im._storagePath||'',name:im._name||im.name||'',targetHeight:im.targetHeight||400,gapAfter:im.gapAfter??DEFAULT_PHOTO_GAP,bottomMargin:im.bottomMargin??0}});return {template:activeTemplate,fields,cfg:JSON.parse(JSON.stringify(activeTemplate==='선물세트'?{...cfg,giftIcon:fields.giftIcon}:{...cfg,photoRenderVersion:1})),smartGiftImagePath:window.optionStudioGiftPath||'',smartGiftImage:smartGiftImageData||(smartGiftImage?smartGiftImage.src:''),smartGiftImageName:$('smartGiftImageName').textContent,photos:savedPhotos,preview:activeTemplate==='선물세트'?'':smartProductPng()}}
 async function loadSavedOption(item){if((item.template||'스마트스토어')!==activeTemplate)return;const loadToken=++photoLoadToken;try{const sourcePhotos=item.photos||[],paths=sourcePhotos.map(data=>data.storagePath||data.src),giftPath=item.smartGiftImagePath||item.smartGiftImage||'',signed=await window.optionStudioSignAssets([...paths,giftPath]);if(loadToken!==photoLoadToken)return;item={...item,photos:sourcePhotos.map((data,index)=>({...data,src:signed.get(paths[index])||paths[index]})),smartGiftImage:signed.get(giftPath)||giftPath};}catch(error){showNotice('이미지 불러오기 실패',String(error.message||error));return;}
  if(activeTemplate==='카쇼라')item=kashora.restore(item);
  setEditingOption(item.name);
@@ -1885,4 +1897,4 @@ canvas.addEventListener('pointermove',e=>{if(!drag)return;const q=point(e),pos=d
 canvas.addEventListener('pointerup',()=>drag=null);canvas.addEventListener('pointercancel',()=>drag=null);
 $('download').onclick=()=>{if(activeTemplate==='카쇼라')return kashora.download();const a=document.createElement('a');a.download=currentPngFilename();a.href=smartProductPng();a.click()};
 // Cloud bootstrap initializes the UI after authentication and shared data load.
-</script><script src="./kashora.js?v=11"></script><script src="./supabase-app.js?v=40"></script></body></html>
+</script><script src="./kashora.js?v=12"></script><script src="./supabase-app.js?v=41"></script></body></html>

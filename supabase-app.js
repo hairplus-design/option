@@ -950,13 +950,13 @@
     if (activeTemplate === '선물세트') return downloadSavedGiftSets(entries);
     for (const { item, filename } of entries) {
       try {
-        const blob = item.previewPath
-          ? await assetBlob(item.previewPath)
-          : await fetch(item.preview).then(response => {
+        const readPreview = () => item.previewPath
+          ? assetBlob(item.previewPath)
+          : fetch(item.preview).then(response => {
               if (!response.ok) throw new Error('이미지를 내려받지 못했습니다.');
               return response.blob();
             });
-        const url = URL.createObjectURL(await smartDownloadBlob(item, blob));
+        const url = URL.createObjectURL(await smartDownloadBlob(item, readPreview));
         const a = document.createElement('a');
         a.href = url;
         a.download = filename;

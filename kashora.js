@@ -321,7 +321,7 @@ const kashora = (() => {
         let start=x+(width-(totalWidth+gaps)*scale)/2;
         allPhotos.forEach((photo,i)=>{
           const w=widths[i]*scale,h=photo.giftHeight*scale;
-          ctx.drawImage(photo.im,start,y+66-h/2-photo.giftBottom,w,h);
+          drawProductPhoto(ctx,photo.im,start,y+66-h/2-photo.giftBottom,w,h);
           start+=w+photo.giftGap*scale;
         });
       }else{
@@ -330,7 +330,7 @@ const kashora = (() => {
         ready.forEach(({im,giftHeight:height,giftBottom:bottom},i)=>{
           const scale=Math.min(cell/im.naturalWidth,height/im.naturalHeight);
           const w=im.naturalWidth*scale,h=im.naturalHeight*scale;
-          ctx.drawImage(im,x+padding+i*cell+(cell-w)/2,y+66-h/2-bottom,w,h);
+          drawProductPhoto(ctx,im,x+padding+i*cell+(cell-w)/2,y+66-h/2-bottom,w,h);
         });
       }
       ctx.restore();
