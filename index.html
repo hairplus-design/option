@@ -82,7 +82,7 @@ textarea{resize:none}input[type=color]{height:38px;padding:3px}.upload{display:b
 .subfolders{padding:7px 0 0 12px;border-top:1px solid #e6eaf0}
 .subfolders::before{content:'↳';align-self:center;color:#75859d;font-size:13px}
 .folder-chip.active{background:#eaf2ff;border-color:#9bbcf0;color:#24518b;font-weight:700}.folder-chip.drop-target{outline:2px dashed #78aaf1;background:#eef5ff}
-.saved-option{cursor:grab}.saved-option.dragging{opacity:.45}.saved-option.drop-target{background:#f2f6fc;outline:1px dashed #8aa9d2}.saved-option input[type=checkbox]{width:16px;height:16px;flex:0 0 16px;margin:0;cursor:pointer}.saved-option span{min-width:0}
+.saved-option{cursor:grab}.saved-option.dragging{opacity:.45}.saved-option input[type=checkbox]{width:16px;height:16px;flex:0 0 16px;margin:0;cursor:pointer}.saved-option span{min-width:0}
 .saved-option-number{display:block;margin-bottom:3px;font-size:11px;line-height:1.2;font-weight:600;color:#63748d;font-variant-numeric:tabular-nums}
 .folder-empty{padding:8px;border:1px dashed #cbd5e1;border-radius:8px;color:#8993a2;font-size:11px;text-align:center}
 @media(max-width:1250px){
@@ -1450,6 +1450,15 @@ function savedOptionThumbnail(item,number){
  return thumb;
 }
 function renderSavedOptions(){
+ let draggedIds=[],markedRow=null;
+ function clearInsertionLine(){
+  markedRow?.classList.remove('layer-before','layer-after');
+  markedRow=null;
+ }
+ function insertAfter(row,event){
+  const rect=row.getBoundingClientRect();
+  return event.clientY>rect.top+rect.height/2;
+ }
  thumbnailObserver?.disconnect();
  const box=$('savedOptionList');box.innerHTML='';renderOptionFolders();
  const entries=savedOptionEntries();
@@ -1461,11 +1470,40 @@ function renderSavedOptions(){
   if(activeOptionFolder==='__none__'&&item.folder)return;
   if(activeOptionFolder!=='__all__'&&activeOptionFolder!=='__none__'&&item.folder!==activeOptionFolder)return;
   const row=document.createElement('div');row.className='saved-option';row.draggable=true;
-  row.ondragstart=e=>{row.classList.add('dragging');const draggedId=optionId(item);const ids=selectedOptionIds.has(draggedId)?[...selectedOptionIds]:[draggedId];e.dataTransfer.setData('application/x-option-studio-ids',JSON.stringify(ids));e.dataTransfer.setData('text/plain',draggedId);e.dataTransfer.effectAllowed='move'};
-  row.ondragend=()=>{row.classList.remove('dragging');renderOptionFolders()};
-  row.ondragover=e=>{if(e.dataTransfer.types.includes(folderDragType))return;e.preventDefault();e.dataTransfer.dropEffect='move';row.classList.add('drop-target')};
-  row.ondragleave=e=>{if(!row.contains(e.relatedTarget))row.classList.remove('drop-target')};
-  row.ondrop=e=>{if(e.dataTransfer.types.includes(folderDragType))return;e.preventDefault();e.stopPropagation();row.classList.remove('drop-target');let ids=[];try{ids=JSON.parse(e.dataTransfer.getData('application/x-option-studio-ids')||'[]')}catch(_){}if(!ids.length){const raw=e.dataTransfer.getData('text/plain');if(raw)ids=[raw]}if(!ids.length)return;const rect=row.getBoundingClientRect();reorderSavedOptions(ids,optionId(item),e.clientY>rect.top+rect.height/2)};
+  const id=optionId(item);
+  row.ondragstart=e=>{
+   row.classList.add('dragging');
+   draggedIds=selectedOptionIds.has(id)?[...selectedOptionIds]:[id];
+   e.dataTransfer.setData('application/x-option-studio-ids',JSON.stringify(draggedIds));
+   e.dataTransfer.setData('text/plain',id);
+   e.dataTransfer.effectAllowed='move';
+  };
+  row.ondragend=()=>{
+   draggedIds=[];
+   clearInsertionLine();
+   row.classList.remove('dragging');
+   renderOptionFolders();
+  };
+  row.ondragover=e=>{
+   if(!draggedIds.length||draggedIds.includes(id))return;
+   e.preventDefault();
+   e.dataTransfer.dropEffect='move';
+   if(markedRow!==row)clearInsertionLine();
+   markedRow=row;
+   const after=insertAfter(row,e);
+   row.classList.toggle('layer-before',!after);
+   row.classList.toggle('layer-after',after);
+  };
+  row.ondragleave=e=>{
+   if(markedRow===row&&!row.contains(e.relatedTarget))clearInsertionLine();
+  };
+  row.ondrop=e=>{
+   if(!draggedIds.length)return;
+   e.preventDefault();
+   e.stopPropagation();
+   clearInsertionLine();
+   reorderSavedOptions(draggedIds,id,insertAfter(row,e));
+  };
 
   const check=document.createElement('input');check.type='checkbox';check.checked=selectedOptionIds.has(optionId(item));check.setAttribute('aria-label',`${item.name} 선택`);check.onclick=e=>e.stopPropagation();check.onchange=()=>{if(check.checked)selectedOptionIds.add(optionId(item));else selectedOptionIds.delete(optionId(item));updateSelectAllLabel()};
   const img=savedOptionThumbnail(item,number);
